@@ -1,0 +1,655 @@
+// Облачная функция из server/. На своём компьютере API отдаёт server/local.py
+const API_URL = location.hostname === 'yugle7.github.io' ? 'https://functions.yandexcloud.net/<id>' : 'api';
+const POLL = 1500;
+
+// Язык
+
+let S;
+
+const setLanguage = () => {
+    const language = navigator.language.startsWith('ru') ? 'ru' : 'en';
+    document.documentElement.lang = language;
+    S = translations[language];
+
+    document.title = S.title;
+    document.querySelectorAll('[data-i18n]').forEach(q => q.textContent = S[q.dataset.i18n]);
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(q => q.placeholder = S[q.dataset.i18nPlaceholder]);
+    document.querySelectorAll('[data-i18n-aria-label]').forEach(q => q.setAttribute('aria-label', S[q.dataset.i18nAriaLabel]));
+    rulesList.innerHTML = S.rules.map(q => `<li>${q}</li>`).join('');
+}
+
+// Элементы
+
+const $ = id => document.getElementById(id);
+
+// 1. Вход
+
+const mainPage = $('main');
+const joinForm = $('join-form');
+const nameInput = $('name');
+const codeInput = $('code');
+const errorText = $('error');
+const joinButton = joinForm.querySelector('button');
+const createButton = $('create');
+const toPuzzlesButton = $('to-puzzles');
+const rulesList = $('rules');
+
+// Вопрос или правила
+
+const modal = $('modal');
+const modalText = $('modal-text');
+const modalYes = $('modal-yes');
+const modalNo = $('modal-no');
+
+// 2. Комната
+
+const roomPage = $('room');
+const roundText = $('round');
+const timerText = $('timer');
+const soundButton = $('sound');
+const helpButton = $('help');
+const exitButton = $('exit');
+const qrBox = $('qr');
+const headText = $('head');
+const statusText = $('status');
+const lobby = $('lobby');
+const inviteButton = $('invite');
+const limitInput = $('limit');
+const timeInput = $('time');
+const cardsGrid = $('cards');
+const playersList = $('players');
+const nextButton = $('next');
+
+// 3. Задачки
+
+const puzzlePage = $('puzzle');
+const puzzleNumber = $('puzzle-number');
+const puzzleExitButton = $('puzzle-exit');
+const puzzleClue = $('puzzle-clue');
+const puzzleStatus = $('puzzle-status');
+const puzzleCards = $('puzzle-cards');
+const puzzleNote = $('puzzle-note');
+const puzzleNextButton = $('puzzle-next');
+
+// 4. Карта крупно
+
+const bigForm = $('big');
+const closeButton = $('close');
+const prevButton = $('prev');
+const followingButton = $('following');
+const bigImage = $('big-image');
+const underImage = $('under-image');
+const stamp = $('stamp');
+const clueInput = $('clue');
+const chooseButton = $('choose');
+
+// Состояние
+
+let key;          // секрет игрока: по нему сервер узнаёт его после перезагрузки страницы
+let room = '';    // код комнаты, он же в адресе после #
+let state = null; // что видит игрок, ответ сервера (view в server/game.py)
+let offline = false;
+let deadline;
+let bigCard;
+let dragX = null; // где палец взял карту
+let dragY;
+let shift = 0;    // насколько карту сдвинули вбок
+let lift = 0;     // и вверх, чтобы сделать ход
+let dragged;      // карту тянули, а не просто тапнули
+
+let puzzle = null; // открытая задачка: {cards, right, clue, note, chosen}
+let rounds = [];   // раунды из игр с друзьями, они же задачки: {cards, clue, note}
+let mute;
+let answers = [];  // ответы на задачки по порядку: угадал или нет
+
+// Генераторы HTML
+
+const escapeHtml = text => text.replace(/[&<>"]/g, q => `&#${q.charCodeAt(0)};`);
+const iconHtml = (id, color) => `<svg class="${color}"><use href="sprite.svg#${id}"></use></svg>`;
+const cardUrl = card => `cards/${card}.jpg`;
+
+const cardHtml = (card, mark, names = '') =>
+    `<button class="card ${mark}" onclick="toOpen(${card})"><img src="${cardUrl(card)}" alt="${card}"/>${names}</button>`;
+
+const roomCardHtml = card => {
+    const {phase, players, leader} = state;
+    const chosen = card === state.vote || phase === 'play' && card === state.card;
+    const own = phase === 'vote' && card === state.card;
+    const mark = chosen ? 'chosen' : own ? 'own' : '';
+    if (phase !== 'score') return cardHtml(card, mark);
+
+    const owner = players.findIndex(q => q.card === card);
+    const voters = players.filter(q => q.vote === card).map(q => escapeHtml(q.name));
+    return cardHtml(card, mark, `
+        <span class="${owner === leader ? 'yellow' : ''}">${escapeHtml(players[owner].name)}</span>
+        <small>${voters.join(', ')}</small>
+    `);
+}
+
+const puzzleCardHtml = card => {
+    const {chosen, right} = puzzle;
+    return cardHtml(card, !chosen ? '' : card === right ? 'right' : card === chosen ? 'wrong' : '');
+}
+
+// Сколько игроков голосовали и сколько из них угадали
+const getResult = () => {
+    const {players, leader} = state;
+    const votes = players.map(q => q.vote).filter(Boolean);
+    return {voters: votes.length, right: votes.filter(q => q === players[leader].card).length};
+}
+
+// За что очки: «+3 верный ответ, +1 за голоса»
+const getReasons = (player, i) => {
+    const {players, leader} = state;
+    const {right, voters} = getResult();
+    const votes = i === leader ? 0 : players.filter(q => q.vote && q.vote === player.card).length;
+    const points = player.gain - votes;
+    const reason = i !== leader && points === 3 ? S.gainRight
+        : !right ? S.gainNone
+        : right === voters ? S.gainAll : S.gainSome;
+    return [
+        (points || i === leader && voters) && `+${points} ${reason}`,
+        votes && `+${votes} ${S.gainVotes}`
+    ].filter(Boolean).join(', ');
+}
+
+const playerHtml = (player, i) => {
+    const {phase, leader, host, me} = state;
+    const playing = phase !== 'lobby' && phase !== 'end';
+    const icon = playing && i === leader && phase !== 'score' ? iconHtml('leader', 'yellow') : player.done ? iconHtml('done', 'green') : '';
+    return `<li class="row ${player.gone || player.wait ? 'fade' : ''}">
+        <span class="${i === state.me ? 'blue' : ''}">${escapeHtml(player.name)}</span>
+        ${icon}
+        ${me === host && i !== me && !player.gone ? `<button onclick="toKick(${i})" aria-label="${S.kick}">${iconHtml('close', '')}</button>` : ''}
+        ${player.gain ? `<span class="green">+${player.gain}</span>` : ''}
+        ${phase === 'lobby' ? '' : `<b>${player.score}</b>`}
+        ${phase === 'score' ? `<small>${getReasons(player, i)}</small>` : ''}
+    </li>`;
+}
+
+// Связь с сервером
+
+// JSON уходит обычным текстом: так браузер не шлёт предварительный запрос OPTIONS
+const send = (action, data) =>
+    fetch(API_URL, {method: 'POST', body: JSON.stringify({action, room, key, name: nameInput.value, ...data})})
+        .then(res => res.ok ? res.json() : null)
+        .catch(() => null)
+        .then(res => {
+            setOffline(!res);
+            return res;
+        });
+
+const setOffline = value => {
+    if (offline === value) return;
+    offline = value;
+    [createButton, joinButton, nextButton].forEach(q => q.disabled = offline);
+    createButton.textContent = offline ? S.offline : S.create;
+    if (state) setRoom();
+}
+
+window.onoffline = () => setOffline(true);
+window.ononline = () => send('state');
+
+const toAct = async (action, data) => {
+    const from = room;
+    const res = await send(action, data);
+    if (from !== room) return; // уже вышли или вошли в другую комнату
+
+    if (res?.error) toMain(S.errors[res.error]);
+    else if (res) setState(res);
+}
+
+// Вне комнаты сервер спрашиваем, только пока ждём возвращения связи
+const poll = async () => {
+    if (!document.hidden) {
+        if (state) await toAct('state');
+        else if (offline) await send('state');
+    }
+    setTimeout(poll, POLL);
+}
+
+// Страницы
+
+const showPage = page => [mainPage, roomPage, puzzlePage].forEach(q => q.classList.toggle('hidden', q !== page));
+
+const toMain = (error = '') => {
+    codeInput.value = room;
+    errorText.textContent = error;
+    room = '';
+    state = null;
+    puzzle = null;
+    toClose();
+    closeModal();
+    showPage(mainPage);
+    setWakeLock();
+}
+
+const setState = res => {
+    if (state && res.v < state.v) return; // ответ обогнали
+    if (res.players[res.me].gone) return toMain(S.errors.out);
+    deadline = res.left === null ? null : Date.now() + res.left * 1000;
+    if (state?.v === res.v) return;
+
+    const wasMyTurn = isMyTurn();
+    const changed = state?.phase !== res.phase || state.round !== res.round;
+    if (changed || res.paused) toClose();
+    if (changed) scrollTo(0, 0);
+    state = res;
+    if (isMyTurn() && (changed || !wasMyTurn)) toSignal();
+    if (changed && res.phase === 'score') saveRound();
+    room = res.id;
+    history.replaceState(null, '', '#' + room);
+    puzzle = null;
+    showPage(roomPage);
+    setRoom();
+    setTimer();
+    setWakeLock();
+}
+
+const isMyTurn = () => {
+    if (!state || state.paused) return false;
+    const {phase, me, leader, players} = state;
+    if (phase === 'clue') return me === leader;
+    return (phase === 'play' || phase === 'vote') && me !== leader && !players[me].done && !players[me].wait;
+}
+
+// Ваш ход: вибрация и два коротких тона
+
+let audio;
+
+const toSignal = () => {
+    navigator.vibrate?.(200);
+    if (mute || !audio) return;
+    [660, 880].forEach((frequency, i) => {
+        const tone = audio.createOscillator();
+        const volume = audio.createGain();
+        const start = audio.currentTime + i * 0.15;
+        tone.frequency.value = frequency;
+        volume.gain.setValueAtTime(0.2, start);
+        volume.gain.exponentialRampToValueAtTime(0.001, start + 0.3);
+        tone.connect(volume).connect(audio.destination);
+        tone.start(start);
+        tone.stop(start + 0.3);
+    });
+}
+
+// Браузер разрешает звук только после касания
+document.addEventListener('click', () => {
+    audio ||= new AudioContext();
+    audio.resume();
+});
+
+const setMute = value => {
+    mute = value;
+    localStorage.setItem('mute', mute ? '1' : '');
+    soundButton.querySelector('use').setAttribute('href', `sprite.svg#${mute ? 'mute' : 'sound'}`);
+}
+
+// Экран не гаснет, пока идёт игра. Свернули приложение — браузер снимает запрет сам
+
+let wakeLock = null;
+
+const setWakeLock = () => {
+    if (state && state.phase !== 'end' && !document.hidden) {
+        wakeLock ||= navigator.wakeLock?.request('screen').catch(() => null);
+    } else {
+        wakeLock?.then(q => q?.release());
+        wakeLock = null;
+    }
+}
+
+document.onvisibilitychange = setWakeLock;
+
+// Раунд, где угадали не все, становится задачкой
+const saveRound = () => {
+    const {players, leader, table, clue} = state;
+    const {right, voters} = getResult();
+    const card = players[leader].card;
+    if (!right || right === voters || rounds.some(q => q.clue === clue && q.cards[0] === card)) return;
+
+    const cards = [card, ...table.filter(q => q !== card)];
+    rounds.push({cards, clue, note: S.savedNote(players[leader].name, right, voters)});
+    localStorage.setItem('rounds', JSON.stringify(rounds));
+}
+
+const setTimer = () => {
+    const left = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : '';
+    timerText.textContent = left;
+    timerText.className = left !== '' && left <= 10 && isMyTurn() ? 'red' : 'yellow';
+}
+
+const getStatus = () => {
+    const {phase, players, leader, me} = state;
+    const name = players[leader]?.name;
+    if (phase === 'lobby') {
+        const need = state.min - players.length;
+        return need > 0 ? S.needPlayers(need) : me !== state.host ? S.waitStart(players[state.host].name) : '';
+    }
+    if (state.paused) return S.paused(state.min - players.filter(q => !q.gone).length, room);
+    if (players[me].wait) return S.late;
+    if (phase === 'clue') return me === leader ? S.yourClue : S.waitClue(name);
+    if (phase === 'score') {
+        const {right, voters} = getResult();
+        return !voters ? S.score.empty : !right ? S.score.none : right === voters ? S.score.all : S.score.some(right, voters);
+    }
+    if (phase === 'end') return '';
+    if (me === leader || players[me].done) return S.wait;
+    return phase === 'play' ? S.yourPlay : S.yourVote(name);
+}
+
+const getCards = () => {
+    if (puzzle) return puzzle.cards;
+    if (state.phase === 'lobby' || state.phase === 'end') return [];
+    return state.table.length ? state.table : state.hand;
+}
+
+const setRoom = () => {
+    const {phase, players, me} = state;
+    const inLobby = phase === 'lobby';
+    const inEnd = phase === 'end';
+
+    roundText.textContent = inLobby || inEnd ? S.title : `${S.round} ${state.round}`;
+    headText.textContent = inLobby ? room : inEnd ? S.end : state.clue;
+    statusText.textContent = offline ? S.offline : getStatus();
+    statusText.classList.toggle('red', offline);
+
+    lobby.classList.toggle('hidden', !inLobby);
+    if (inLobby) qrBox.innerHTML = qrHtml(location.href);
+    [limitInput, timeInput].forEach(q => {
+        q.disabled = me !== state.host;
+        if (q !== document.activeElement) q.value = state[q.id];
+    });
+
+    cardsGrid.innerHTML = getCards().map(roomCardHtml).join('');
+
+    const rows = players.map((q, i) => [q, i]);
+    if (inEnd) rows.sort(([a], [b]) => b.score - a.score);
+    playersList.className = inEnd ? 'places' : '';
+    playersList.innerHTML = rows.map(q => playerHtml(...q)).join('');
+
+    nextButton.textContent = inLobby ? S.start : inEnd ? S.again : state.paused ? S.finish : S.ready;
+    nextButton.classList.toggle('hidden', !(
+        inLobby && me === state.host && players.length >= state.min || inEnd || state.paused || phase === 'score' && !players[me].done
+    ));
+}
+
+// Карта крупно
+
+const canChoose = card => {
+    const {phase, me, leader, players} = state;
+    if (state.paused || players[me].wait) return false;
+    if (phase === 'clue') return me === leader;
+    return me !== leader && (phase === 'play' || phase === 'vote' && card !== state.card);
+}
+
+// Что можно сделать картой — надпись на ней. Пусто — карту можно только рассмотреть
+const getMove = card => {
+    if (puzzle) return puzzle.chosen ? '' : S.solve;
+    return canChoose(card) ? {clue: S.toClue, play: S.toPlay, vote: S.toVote}[state.phase] : '';
+}
+
+const toOpen = card => {
+    const move = getMove(card);
+    const withClue = !!move && state?.phase === 'clue';
+    bigCard = card;
+    bigImage.src = cardUrl(card);
+    setDrag(0, 0);
+    clueInput.classList.toggle('hidden', !withClue);
+    clueInput.required = withClue;
+    chooseButton.title = move;
+    chooseButton.disabled = !move;
+    stamp.textContent = move;
+    bigForm.classList.remove('hidden');
+}
+
+const toClose = () => {
+    dragX = null;
+    bigForm.classList.add('hidden');
+}
+
+// Листание по кругу: step = 1 вперёд, -1 назад
+const getNext = step => {
+    const cards = getCards();
+    return cards[(cards.indexOf(bigCard) + step + cards.length) % cards.length];
+}
+
+const LIFT = 100; // отсюда карту можно отпустить, и ход сделан
+
+const dragCss = (x, y) => `translate(${x}px, ${-y}px) rotate(${x / 25}deg)`;
+
+// Вбок — листать, вверх — сделать ход: подпись проступает, пока карту тянут
+const setDrag = (x, y) => {
+    // Соседняя карта меняется, только когда меняется сторона
+    if (x && Math.sign(x) !== Math.sign(shift)) underImage.src = cardUrl(getNext(x < 0 ? 1 : -1));
+    shift = x;
+    lift = y;
+    bigImage.style.transform = dragCss(x, y);
+    underImage.classList.toggle('hidden', !x);
+    stamp.style.opacity = Math.min(1, y / LIFT);
+}
+
+// Улетает копия карты, а под ней уже лежит новая: листать можно, не дожидаясь конца полёта
+const toFlip = step => {
+    const flying = bigImage.cloneNode();
+    flying.removeAttribute('id');
+    bigImage.after(flying);
+    flying.animate([
+        {transform: dragCss(shift, 0)},
+        {transform: dragCss(-step * (innerWidth + bigImage.offsetWidth), 0)}
+    ], {duration: 400, easing: 'ease-out'}).onfinish = () => flying.remove();
+
+    toOpen(getNext(step));
+}
+
+prevButton.onclick = () => toFlip(-1);
+followingButton.onclick = () => toFlip(1);
+
+const onControl = e => e.target.closest('button, input');
+
+bigForm.onpointerdown = e => {
+    if (onControl(e)) return;
+    dragged = false;
+    dragX = e.isPrimary ? e.clientX : null; // второй палец — это масштаб
+    dragY = e.clientY;
+    setDrag(0, 0);
+}
+
+bigForm.onpointermove = e => {
+    if (dragX === null) return;
+    bigForm.setPointerCapture(e.pointerId);
+    const x = e.clientX - dragX;
+    const y = dragY - e.clientY;
+    if (y > Math.abs(x) && !chooseButton.disabled) setDrag(0, y);
+    else setDrag(x, 0);
+    dragged ||= Math.hypot(x, y) > 5;
+}
+
+bigForm.onpointerup = () => {
+    if (dragX === null) return;
+    dragX = null;
+    if (Math.abs(shift) > 60) return toFlip(shift < 0 ? 1 : -1);
+    const chosen = lift > LIFT;
+    bigImage.animate([{transform: dragCss(shift, lift)}, {transform: dragCss(0, 0)}], {duration: 200, easing: 'ease-out'});
+    setDrag(0, 0);
+    if (chosen) bigForm.requestSubmit(); // без ассоциации браузер сам попросит её написать
+}
+
+bigForm.onpointercancel = () => {
+    dragX = null;
+    setDrag(0, 0);
+}
+
+// Тап по карте закрывает её, а конец перетаскивания — нет
+bigForm.onclick = e => {
+    if (!dragged && !onControl(e)) toClose();
+}
+
+document.onkeydown = e => {
+    if (bigForm.classList.contains('hidden')) return;
+    if (e.key === 'Escape') toClose();
+    if (e.target === clueInput) return; // стрелки двигают курсор в тексте
+    if (e.key === 'ArrowLeft') toFlip(-1);
+    if (e.key === 'ArrowRight') toFlip(1);
+}
+
+closeButton.onclick = toClose;
+
+bigForm.onsubmit = e => {
+    e.preventDefault();
+    toClose();
+    if (puzzle) return toSolve(bigCard);
+    toAct(state.phase, {card: bigCard, clue: clueInput.value});
+    clueInput.value = '';
+}
+
+// Задачки
+
+const toPuzzle = () => {
+    const next = getPuzzles()[answers.length];
+    puzzle = next ? {...next, cards: shuffle(next.cards), right: next.cards[0]} : {cards: []};
+    setPuzzle();
+    showPage(puzzlePage);
+    scrollTo(0, 0);
+}
+
+const getPuzzles = () => [
+    ...puzzles.map(q => {
+        const [clue, note] = q[document.documentElement.lang];
+        return {cards: q.cards, clue, note};
+    }),
+    ...rounds
+];
+
+const shuffle = cards => cards.map(q => [Math.random(), q]).sort(([a], [b]) => a - b).map(q => q[1]);
+
+const toSolve = card => {
+    puzzle.chosen = card;
+    saveAnswers([...answers, card === puzzle.right]);
+    setPuzzle();
+}
+
+const saveAnswers = res => {
+    answers = res;
+    localStorage.setItem('answers', JSON.stringify(answers));
+}
+
+const setPuzzle = () => {
+    const {cards, clue, note, chosen, right} = puzzle;
+    const solved = `${S.solved} ${answers.filter(Boolean).length} ${S.of} ${answers.length}`;
+
+    puzzleNumber.textContent = clue ? `${S.puzzle} ${answers.length + (chosen ? 0 : 1)} ${S.of} ${getPuzzles().length}` : S.title;
+    puzzleClue.textContent = clue || S.end;
+    puzzleStatus.textContent = !clue ? solved : !chosen ? S.guess : `${chosen === right ? S.right : S.wrong} ${solved}`;
+    puzzleCards.innerHTML = cards.map(puzzleCardHtml).join('');
+    puzzleNote.textContent = chosen ? note : '';
+    puzzleNextButton.textContent = clue ? S.ready : S.restart;
+    puzzleNextButton.classList.toggle('hidden', !!clue && !chosen);
+}
+
+toPuzzlesButton.onclick = toPuzzle;
+
+puzzleNextButton.onclick = () => {
+    if (!puzzle.clue) saveAnswers([]);
+    toPuzzle();
+}
+
+puzzleExitButton.onclick = () => toMain();
+
+// Кнопки
+
+const toEnter = (action, code, data) => {
+    localStorage.setItem('name', nameInput.value);
+    room = code;
+    toAct(action, data);
+}
+
+joinForm.onsubmit = e => {
+    e.preventDefault();
+    codeInput.value ? toEnter('join', codeInput.value) : codeInput.focus();
+}
+
+createButton.onclick = () => nameInput.reportValidity() && toEnter('create', '', {cards: CARDS});
+
+nextButton.onclick = () => toAct(state.paused ? 'finish' : {lobby: 'start', end: 'again', score: 'ready'}[state.phase]);
+
+limitInput.onchange = timeInput.onchange = () =>
+    toAct('set', {limit: +limitInput.value, time: +timeInput.value});
+
+inviteButton.onclick = () => navigator.share
+    ? navigator.share({title: S.title, url: location.href}).catch(() => {})
+    : navigator.clipboard.writeText(location.href);
+
+// Вернуться можно по тому же коду: он остаётся в поле
+const toExit = () => {
+    send('leave');
+    toMain();
+    history.replaceState(null, '', location.pathname);
+}
+
+exitButton.onclick = () => state.phase === 'lobby' || state.phase === 'end'
+    ? toExit()
+    : showModal(escapeHtml(S.exitQuestion(room)), toExit);
+
+const toKick = player => {
+    const target = state.players[player].name;
+    showModal(escapeHtml(S.kickQuestion(target)), () => toAct('kick', {player, target}));
+}
+
+soundButton.onclick = () => {
+    setMute(!mute);
+    toSignal();
+}
+
+helpButton.onclick = () => showModal(`<ol class="rules">${rulesList.innerHTML}</ol>`);
+
+// Окно: вопрос «Да / Нет» или, если делать нечего, просто текст
+
+let onYes;
+
+const showModal = (html, action) => {
+    modalText.innerHTML = html;
+    modalYes.textContent = action ? S.yes : S.ok;
+    modalNo.classList.toggle('hidden', !action);
+    onYes = action;
+    modal.classList.remove('hidden');
+}
+
+const closeModal = () => modal.classList.add('hidden');
+
+modalYes.onclick = () => {
+    closeModal();
+    onYes?.();
+}
+modalNo.onclick = closeModal;
+modal.onclick = e => e.target === modal && closeModal();
+
+window.onhashchange = () => location.reload();
+
+// Запуск
+
+(function () {
+    setLanguage();
+    key = localStorage.getItem('key');
+    if (!key) {
+        key = crypto.getRandomValues(new Uint32Array(4)).join('-');
+        localStorage.setItem('key', key);
+    }
+    nameInput.value = localStorage.getItem('name') || '';
+    if (localStorage.getItem('deck') !== String(DECK)) {
+        localStorage.setItem('deck', DECK);
+        localStorage.removeItem('rounds');
+        localStorage.removeItem('answers');
+    }
+    setMute(!!localStorage.getItem('mute'));
+    rounds = JSON.parse(localStorage.getItem('rounds')) || [];
+    answers = JSON.parse(localStorage.getItem('answers')) || [];
+
+    room = location.hash.slice(1);
+    // По ссылке друга комната откроется, только если игрок уже в ней, иначе — вход с готовым кодом
+    const entered = send('state'); // без кода это просто проверка связи
+    if (room) entered.then(res => res && !res.error ? setState(res) : toMain());
+    else toMain();
+
+    setInterval(setTimer, 500);
+    poll();
+})();

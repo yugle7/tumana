@@ -1,0 +1,42 @@
+{
+  "id": "/tumana/",
+  "name": "Туманка",
+  "short_name": "Туманка",
+  "description": "Игра в ассоциации по картинкам",
+  "scope": "/tumana/",
+  "start_url": "/tumana/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#2a2b2c",
+  "theme_color": "#2a2b2c",
+  "lang": "ru",
+  "categories": [
+    "games"
+  ],
+  "icons": [
+    {
+      "src": "/tumana/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/tumana/icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/tumana/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/tumana/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

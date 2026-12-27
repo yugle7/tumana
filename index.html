@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"/>
+    <meta name="mobile-web-app-capable" content="yes"/>
+    <meta name="theme-color" content="#f7f6f4" media="(prefers-color-scheme: light)"/>
+    <meta name="theme-color" content="#2a2b2c" media="(prefers-color-scheme: dark)"/>
+
+    <title>Туманка</title>
+    <meta name="description" content="Игра в ассоциации по картинкам для компании от 3 человек, каждый со своего телефона"/>
+    <meta property="og:type" content="website"/>
+    <meta property="og:url" content="https://yugle7.github.io/tumana/"/>
+    <meta property="og:title" content="Туманка"/>
+    <meta property="og:description" content="Игра в ассоциации по картинкам для компании от 3 человек, каждый со своего телефона"/>
+    <meta property="og:image" content="https://yugle7.github.io/tumana/icons/icon-512-maskable.png"/>
+
+    <link rel="canonical" href="https://yugle7.github.io/tumana/"/>
+    <link rel="manifest" href="manifest.webmanifest"/>
+    <link rel="stylesheet" href="style.css"/>
+    <link rel="icon" type="image/svg+xml" href="icon.svg"/>
+    <link rel="apple-touch-icon" href="icons/icon-192-maskable.png"/>
+</head>
+<body>
+
+<!-- Вход -->
+<article id="main" class="hidden">
+    <h1 data-i18n="title"></h1>
+    <form id="join-form" autocomplete="off">
+        <input id="name" required maxlength="20" spellcheck="false" data-i18n-placeholder="name" data-i18n-aria-label="name"/>
+        <div class="field">
+            <input id="code" maxlength="5" inputmode="numeric" data-i18n-placeholder="code" data-i18n-aria-label="code"/>
+            <button data-i18n-aria-label="join">
+                <svg><use href="sprite.svg#join"></use></svg>
+            </button>
+        </div>
+        <small id="error" class="red"></small>
+    </form>
+    <button id="create" class="button" data-i18n="create"></button>
+    <button id="to-puzzles" class="link blue center" data-i18n="puzzles"></button>
+    <ol id="rules" class="rules"></ol>
+</article>
+
+<!-- Комната: сбор игроков, раунды и итоги -->
+<article id="room" class="hidden">
+    <nav class="row">
+        <span id="round"></span>
+        <span id="timer" class="yellow"></span>
+        <button id="sound" data-i18n-aria-label="sound">
+            <svg><use href="sprite.svg#sound"></use></svg>
+        </button>
+        <button id="help" data-i18n-aria-label="help">
+            <svg><use href="sprite.svg#help"></use></svg>
+        </button>
+        <button id="exit" data-i18n-aria-label="exit">
+            <svg><use href="sprite.svg#exit"></use></svg>
+        </button>
+    </nav>
+
+    <h1 id="head"></h1>
+    <p id="status"></p>
+
+    <section id="lobby">
+        <div id="qr"></div>
+        <button id="invite" class="link blue" data-i18n="invite"></button>
+        <label class="row"><span data-i18n="limit"></span><input id="limit" type="number" inputmode="numeric" min="5" max="100"/></label>
+        <label class="row"><span data-i18n="time"></span><input id="time" type="number" inputmode="numeric" min="15" max="300"/></label>
+    </section>
+
+    <div id="cards" class="cards"></div>
+    <ol id="players"></ol>
+    <button id="next" class="button"></button>
+</article>
+
+<!-- Задачки: готовые расклады, сеть не нужна -->
+<article id="puzzle" class="hidden">
+    <nav class="row">
+        <span id="puzzle-number"></span>
+        <button id="puzzle-exit" data-i18n-aria-label="exit">
+            <svg><use href="sprite.svg#exit"></use></svg>
+        </button>
+    </nav>
+
+    <h1 id="puzzle-clue"></h1>
+    <p id="puzzle-status"></p>
+    <div id="puzzle-cards" class="cards"></div>
+    <small id="puzzle-note"></small>
+    <button id="puzzle-next" class="button"></button>
+</article>
+
+<!-- Карта крупно и ход ею. Под верхней картой лежит соседняя, её видно, пока верхнюю тянут -->
+<form id="big" class="hidden" autocomplete="off">
+    <img id="under-image" class="big-image hidden" alt="" draggable="false"/>
+    <img id="big-image" class="big-image" alt="" draggable="false"/>
+
+    <span id="stamp"></span>
+
+    <button id="close" type="button" data-i18n-aria-label="close">
+        <svg><use href="sprite.svg#close"></use></svg>
+    </button>
+
+    <div id="action">
+        <input id="clue" maxlength="100" data-i18n-placeholder="clue" data-i18n-aria-label="clue"/>
+        <button id="prev" type="button" data-i18n-aria-label="prev">
+            <svg><use href="sprite.svg#prev"></use></svg>
+        </button>
+        <button id="choose">
+            <svg><use href="sprite.svg#done"></use></svg>
+        </button>
+        <button id="following" type="button" data-i18n-aria-label="following">
+            <svg><use href="sprite.svg#following"></use></svg>
+        </button>
+    </div>
+</form>
+
+<!-- Вопрос или правила -->
+<div id="modal" class="hidden">
+    <div>
+        <div id="modal-text"></div>
+        <div class="row">
+            <button id="modal-yes" class="button"></button>
+            <button id="modal-no" class="button" data-i18n="no"></button>
+        </div>
+    </div>
+</div>
+
+<script src="data.js"></script>
+<script src="qr.js"></script>
+<script src="script.js"></script>
+<script>
+    if (navigator.serviceWorker) {
+        let hadController = !!navigator.serviceWorker.controller;
+
+        navigator.serviceWorker.register("sw.js", {updateViaCache: "none"});
+        // При первом запуске страница и так свежая, перезагружать незачем
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+            if (hadController) location.reload();
+            hadController = true;
+        });
+    }
+</script>
+</body>
+</html>
