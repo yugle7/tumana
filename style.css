@@ -1,6 +1,7 @@
 :root {
     --bg: #f7f6f4;
     --head: #eae8e5;
+    --field: white;
     --text: #4d5156;
     --line: #e7e7e7;
     --green: #4aaf8c;
@@ -14,6 +15,7 @@
     :root {
         --bg: #2a2b2c;
         --head: #333333;
+        --field: #333333;
         --text: #c0c1c2;
         --line: #444444;
         --green: #5bbf9a;
@@ -111,10 +113,10 @@ button:disabled {
 
 input, textarea {
     width: 100%;
-    padding: 10px 0;
-    background: none;
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
+    padding: 9px 14px;
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 12px;
     user-select: text;
 }
 
@@ -126,14 +128,15 @@ textarea {
 input:focus, textarea:focus { border-color: var(--accent); }
 
 input[type="number"] {
-    width: 70px;
-    text-align: right;
+    width: 80px;
+    text-align: center;
     appearance: textfield;
 }
 
 input::-webkit-inner-spin-button { appearance: none; }
 
 input:disabled {
+    background: none;
     border-color: transparent;
     opacity: 1;
 }
@@ -144,7 +147,7 @@ input:disabled {
 
 .field button {
     position: absolute;
-    right: -13px;
+    right: 0;
     bottom: 0;
     line-height: 0;
 }
@@ -165,6 +168,8 @@ input:disabled {
 .center { text-align: center; }
 
 /* Вход */
+
+#join-form { display: grid; gap: 10px; }
 
 .rules { counter-reset: rule; }
 
@@ -258,6 +263,8 @@ nav.row {
 #players small { width: 100%; margin: -10px 0 10px; }
 #players b { min-width: 30px; text-align: right; }
 
+#lobby .row { margin-top: 10px; }
+
 #qr svg {
     width: 180px;
     height: 180px;
@@ -321,9 +328,8 @@ nav.row {
     margin: 0 auto;
 }
 
-#big #choose { background: var(--accent); }
-#choose svg { width: 64px; height: 64px; padding: 16px; }
-#choose:disabled { display: none; }
+#big :is(#to-draft, #choose) { background: var(--accent); }
+:is(#to-draft, #choose) svg { width: 64px; height: 64px; padding: 16px; }
 
 /* Подпись хода, пока карту тянут вверх */
 #stamp {
@@ -341,7 +347,7 @@ nav.row {
     pointer-events: none;
 }
 
-/* Ассоциация к карте */
+/* Ассоциация к карте: сама карта занимает весь верх, а если места мало, обрезается */
 
 #draft {
     position: fixed;
@@ -349,27 +355,40 @@ nav.row {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 20px;
-    padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+    gap: 10px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
     overflow-y: auto;
     background: var(--bg);
 }
 
-#draft > :not(img) { flex: none; max-width: 560px; }
-#draft .row { width: 100%; }
+#draft > :not(img, #reject) {
+    flex: none;
+    width: calc(100% - 40px);
+    max-width: 560px;
+}
 
 #draft img {
-    flex: none;
-    max-width: 100%;
-    max-height: 50dvh;
-    border-radius: 20px;
+    width: 100%;
+    max-width: 600px;
+    min-height: 30dvh;
+    margin-bottom: 10px;
+    object-fit: cover;
 }
 
-#draft-close {
-    position: absolute;
+#draft .row { margin-top: auto; padding-top: 10px; }
+
+#approve, #reject { border-radius: 50%; }
+#approve { margin-left: auto; background: var(--text); }
+#approve svg { stroke: var(--bg); stroke-width: 3; }
+
+#reject {
+    position: fixed;
     top: 10px;
-    left: 10px;
+    right: 10px;
+    background: #0006;
 }
+
+#reject svg { stroke: white; }
 
 #modal {
     position: fixed;

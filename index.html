@@ -128,16 +128,18 @@
 
 <!-- Ассоциация к карте: записать заранее, а ведущему — загадать -->
 <form id="draft" class="hidden" autocomplete="off">
-    <button id="draft-close" type="button" data-i18n-aria-label="close">
-        <svg><use href="sprite.svg#close"></use></svg>
-    </button>
     <img id="draft-image" alt=""/>
     <textarea id="clue" required rows="1" maxlength="100" data-i18n-placeholder="clue" data-i18n-aria-label="clue"></textarea>
     <textarea id="note" rows="1" maxlength="300" data-i18n-placeholder="note" data-i18n-aria-label="note"></textarea>
     <div class="row">
-        <button id="save" class="button" type="button" data-i18n="save"></button>
         <button id="give" class="button main" data-i18n="toClue"></button>
+        <button id="approve" type="button" data-i18n-aria-label="save">
+            <svg><use href="sprite.svg#done"></use></svg>
+        </button>
     </div>
+    <button id="reject" type="button" data-i18n-aria-label="cancel">
+        <svg><use href="sprite.svg#close"></use></svg>
+    </button>
 </form>
 
 <!-- Вопрос или правила -->

@@ -91,12 +91,12 @@ const chooseButton = $('choose');
 // 5. Ассоциация к карте
 
 const draftForm = $('draft');
-const draftCloseButton = $('draft-close');
 const draftImage = $('draft-image');
 const clueInput = $('clue');
 const noteInput = $('note');
-const saveButton = $('save');
 const giveButton = $('give');
+const approveButton = $('approve');
+const rejectButton = $('reject');
 
 // Состояние
 
@@ -114,6 +114,7 @@ let lift = 0;     // и вверх, чтобы сделать ход
 let dragged;      // карту тянули, а не просто тапнули
 
 let drafts = {};   // записанные ассоциации по номерам карт: {clue, note}
+let oldDraft;      // какой была ассоциация, пока её не начали менять
 
 let puzzle = null; // открытая задачка: {index, cards, right, clue, note, chosen}
 let rounds = [];   // раунды из игр с друзьями, они же задачки: {cards, clue, note}
@@ -435,13 +436,11 @@ const toOpen = card => {
     bigCard = card;
     bigImage.src = cardUrl(card);
     setDrag(0, 0);
-    chooseButton.title = move;
-    chooseButton.disabled = !move;
     stamp.textContent = move;
-    // Ведущий загадывает там же, где записывают ассоциацию, поэтому кнопка у него одна
-    const toGive = !puzzle && canGive();
-    chooseButton.querySelector('use').setAttribute('href', `sprite.svg#${toGive ? 'write' : 'done'}`);
-    toDraftButton.classList.toggle('hidden', !!puzzle || toGive);
+    chooseButton.title = move;
+    // Ведущий загадывает там же, где записывают ассоциацию, поэтому ему хватает карандаша
+    chooseButton.classList.toggle('hidden', !move || state?.phase === 'clue');
+    toDraftButton.classList.toggle('hidden', !!puzzle);
     big.classList.remove('hidden');
 }
 
@@ -502,7 +501,7 @@ big.onpointermove = e => {
     big.setPointerCapture(e.pointerId);
     const x = e.clientX - dragX;
     const y = dragY - e.clientY;
-    if (y > Math.abs(x) && !chooseButton.disabled) setDrag(0, y);
+    if (y > Math.abs(x) && getMove(bigCard)) setDrag(0, y);
     else setDrag(x, 0);
     dragged ||= Math.hypot(x, y) > 5;
 }
@@ -528,7 +527,10 @@ big.onclick = e => {
 }
 
 document.onkeydown = e => {
-    if (!draftForm.classList.contains('hidden')) return e.key === 'Escape' && closeDraft();
+    if (!draftForm.classList.contains('hidden')) {
+        if (e.key === 'Escape') toReject();
+        return; // остальные клавиши — текст
+    }
     if (big.classList.contains('hidden')) return;
     if (e.key === 'Escape') toClose();
     if (e.key === 'ArrowLeft') toFlip(-1);
@@ -545,10 +547,11 @@ const toChoose = () => {
 
 chooseButton.onclick = toChoose;
 
-// Ассоциация к карте. Сохраняется на устройстве, пока её пишут
+// Ассоциация к карте. Сохраняется, пока её пишут: экран может закрыться сам, когда подойдёт ход
 
 const toDraft = () => {
-    const {clue = '', note = ''} = drafts[bigCard] || {};
+    oldDraft = drafts[bigCard];
+    const {clue = '', note = ''} = oldDraft || {};
     draftImage.src = cardUrl(bigCard);
     clueInput.value = clue;
     noteInput.value = note;
@@ -562,21 +565,33 @@ const closeDraft = () => draftForm.classList.add('hidden');
 // Поля растут вместе с текстом
 const setHeights = () => [clueInput, noteInput].forEach(q => {
     q.style.height = 'auto';
-    q.style.height = q.scrollHeight + 'px';
+    q.style.height = q.scrollHeight + 2 + 'px'; // и рамка
 });
 
-draftForm.oninput = () => {
-    drafts[bigCard] = {clue: clueInput.value, note: noteInput.value};
+const saveDraft = draft => {
+    drafts[bigCard] = draft;
     localStorage.setItem('drafts', JSON.stringify(drafts));
+}
+
+draftForm.oninput = () => {
+    saveDraft({clue: clueInput.value, note: noteInput.value});
     setHeights();
 }
 
 toDraftButton.onclick = toDraft;
 
-saveButton.onclick = draftCloseButton.onclick = () => {
+const toApprove = () => {
     closeDraft();
     setRoom();
 }
+
+const toReject = () => {
+    saveDraft(oldDraft);
+    toApprove();
+}
+
+approveButton.onclick = toApprove;
+rejectButton.onclick = toReject;
 
 draftForm.onsubmit = e => {
     e.preventDefault();
