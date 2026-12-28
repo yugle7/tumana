@@ -258,6 +258,12 @@ nav.row {
     border-radius: 50%;
 }
 
+.back {
+    aspect-ratio: 2 / 3;
+    background: var(--head) url("icon.svg") center / 40% no-repeat;
+    border-radius: 12px;
+}
+
 .card.own { opacity: .4; }
 .card.chosen img { box-shadow: 0 0 0 4px var(--accent); }
 .card.right img { box-shadow: 0 0 0 4px var(--green); }

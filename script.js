@@ -131,7 +131,7 @@ const cardHtml = (card, mark, names = '') =>
     `<button class="card ${mark}" onclick="toOpen(${card})"><img src="${cardUrl(card)}" alt="${card}"/>${names}</button>`;
 
 // Корона — карта загадана заранее и уйдёт на стол, когда игрок станет ведущим
-const handCardHtml = card => cardHtml(card, card === state.card ? 'chosen' : '', `
+const handCardHtml = card => cardHtml(card, '', `
     ${card === state.plan ? iconHtml('leader', 'yellow') : ''}
     <small class="draft">${escapeHtml(drafts[card]?.clue || '')}</small>
 `);
@@ -257,11 +257,12 @@ const setState = res => {
 
     const wasMyTurn = isMyTurn();
     const changed = state?.phase !== res.phase || state.round !== res.round;
+    const played = state?.card !== res.card;
     if (changed || res.paused) toClose();
     if (changed) scrollTo(0, 0);
     state = res;
+    if (changed || played) tab = state.table.length || state.card ? 'table' : 'hand';
     if (changed) {
-        tab = state.table.length ? 'table' : 'hand';
         // Записанное сохранено, а время идёт
         if (isMyTurn() && state.phase !== 'clue' || state.phase === 'end') closeDraft();
     }
@@ -376,7 +377,16 @@ const getHint = () => {
     return phase === 'clue' ? S.yourClue : S.wait;
 }
 
-const getCards = () => puzzle ? puzzle.cards : state[tab];
+// Пока карты подкладывают, на столе видна только своя, а в руке её уже нет
+const getCards = () => {
+    if (puzzle) return puzzle.cards;
+    const {phase, hand, table, card} = state;
+    if (tab === 'hand') return hand.filter(q => q !== card);
+    return phase === 'play' && card ? [card] : table;
+}
+
+// Чужие карты лежат рубашкой вверх
+const getBacks = () => tab === 'table' && state.phase === 'play' ? state.players.filter((q, i) => q.done && i !== state.me) : [];
 
 const setRoom = () => {
     const {phase, players, me} = state;
@@ -398,7 +408,10 @@ const setRoom = () => {
 
     deal.classList.toggle('hidden', inLobby || inEnd);
     tabButtons.forEach(q => q.classList.toggle('selected', q.id === tab));
-    cardsGrid.innerHTML = getCards().map(tab === 'table' ? tableCardHtml : handCardHtml).join('') || `<small>${S.noCards}</small>`;
+    cardsGrid.innerHTML = [
+        ...getCards().map(tab === 'table' ? tableCardHtml : handCardHtml),
+        ...getBacks().map(() => '<div class="back"></div>')
+    ].join('') || `<small>${S.noCards}</small>`;
     giveButton.classList.toggle('hidden', !state.hand.includes(bigCard) || bigCard === state.card);
     giveButton.textContent = bigCard === state.plan ? S.toUnplan : S.toClue;
     giveButton.formNoValidate = bigCard === state.plan;
@@ -425,7 +438,7 @@ const canChoose = card => {
     const {phase, me, leader, players, hand, table} = state;
     if (state.paused || players[me].wait) return false;
     if (phase === 'clue') return me === leader && hand.includes(card);
-    if (phase === 'play') return me !== leader && hand.includes(card);
+    if (phase === 'play') return me !== leader && hand.includes(card) && card !== state.card;
     return phase === 'vote' && me !== leader && table.includes(card) && card !== state.card;
 }
 

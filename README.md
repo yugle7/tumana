@@ -58,6 +58,6 @@
    );
    ```
 
-2. Создать публичную функцию на Python: файлы `api.py`, `db.py`, `game.py`, `index.py`, `requirements.txt` из `server/`, точка входа `index.handler`, таймаут 15 секунд, сервисный аккаунт с ролью `ydb.editor`, переменные `YDB_ENDPOINT` и `YDB_DATABASE`.
+2. Создать публичную функцию на Python: файлы `api.py`, `db.py`, `game.py`, `index.py`, `requirements.txt` из `server/`, точка входа `index.handler`, память 256 МБ (в 128 библиотека `ydb` помещается впритык), таймаут 15 секунд, сервисный аккаунт с ролью `ydb.editor`, переменные `YDB_ENDPOINT` и `YDB_DATABASE`.
 3. Вписать адрес функции в `API_URL` в начале `script.js`.
 4. Запушить в `main` репозитория `tumana`: GitHub Actions опубликует сайт без папки `server/`.
