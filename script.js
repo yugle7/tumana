@@ -95,7 +95,7 @@ const draftImage = $('draft-image');
 const clueInput = $('clue');
 const noteInput = $('note');
 const giveButton = $('give');
-const approveButton = $('approve');
+const saveButton = $('save');
 const rejectButton = $('reject');
 
 // Состояние
@@ -130,8 +130,11 @@ const cardUrl = card => `cards/${card}.jpg`;
 const cardHtml = (card, mark, names = '') =>
     `<button class="card ${mark}" onclick="toOpen(${card})"><img src="${cardUrl(card)}" alt="${card}"/>${names}</button>`;
 
-const handCardHtml = card =>
-    cardHtml(card, card === state.card ? 'chosen' : '', `<small class="draft">${escapeHtml(drafts[card]?.clue || '')}</small>`);
+// Корона — карта загадана заранее и уйдёт на стол, когда игрок станет ведущим
+const handCardHtml = card => cardHtml(card, card === state.card ? 'chosen' : '', `
+    ${card === state.plan ? iconHtml('leader', 'yellow') : ''}
+    <small class="draft">${escapeHtml(drafts[card]?.clue || '')}</small>
+`);
 
 const tableCardHtml = card => {
     const {phase, players, leader} = state;
@@ -259,7 +262,8 @@ const setState = res => {
     state = res;
     if (changed) {
         tab = state.table.length ? 'table' : 'hand';
-        if (isMyTurn() && state.phase !== 'clue') closeDraft(); // записанное сохранено, а время идёт
+        // Записанное сохранено, а время идёт
+        if (isMyTurn() && state.phase !== 'clue' || state.phase === 'end') closeDraft();
     }
     if (isMyTurn() && (changed || !wasMyTurn)) toSignal();
     if (changed && res.phase === 'score') saveRound();
@@ -395,7 +399,9 @@ const setRoom = () => {
     deal.classList.toggle('hidden', inLobby || inEnd);
     tabButtons.forEach(q => q.classList.toggle('selected', q.id === tab));
     cardsGrid.innerHTML = getCards().map(tab === 'table' ? tableCardHtml : handCardHtml).join('') || `<small>${S.noCards}</small>`;
-    giveButton.classList.toggle('hidden', !canGive());
+    giveButton.classList.toggle('hidden', !state.hand.includes(bigCard) || bigCard === state.card);
+    giveButton.textContent = bigCard === state.plan ? S.toUnplan : S.toClue;
+    giveButton.formNoValidate = bigCard === state.plan;
 
     const rows = players.map((q, i) => [q, i]);
     if (inEnd) rows.sort(([a], [b]) => b.score - a.score);
@@ -422,8 +428,6 @@ const canChoose = card => {
     if (phase === 'play') return me !== leader && hand.includes(card);
     return phase === 'vote' && me !== leader && table.includes(card) && card !== state.card;
 }
-
-const canGive = () => state.phase === 'clue' && canChoose(bigCard);
 
 // Что можно сделать картой — надпись на ней. Пусто — карту можно только рассмотреть
 const getMove = card => {
@@ -580,24 +584,28 @@ draftForm.oninput = () => {
 
 toDraftButton.onclick = toDraft;
 
-const toApprove = () => {
+const toReject = () => {
+    saveDraft(oldDraft);
     closeDraft();
     setRoom();
 }
 
-const toReject = () => {
-    saveDraft(oldDraft);
-    toApprove();
-}
-
-approveButton.onclick = toApprove;
 rejectButton.onclick = toReject;
+
+// Не ведущий загадывает заранее: сервер придержит карту до его очереди
+const toGive = clue => toAct('clue', {card: bigCard, ...drafts[bigCard], ...clue});
+
+saveButton.onclick = () => {
+    closeDraft();
+    setRoom();
+    if (bigCard === state.plan) toGive();
+}
 
 draftForm.onsubmit = e => {
     e.preventDefault();
     closeDraft();
     toClose();
-    toAct('clue', {card: bigCard, ...drafts[bigCard]});
+    toGive(bigCard === state.plan && {clue: ''});
 }
 
 // Задачки

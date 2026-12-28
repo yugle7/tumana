@@ -56,7 +56,7 @@ def join(room, key, name, now):
     else:
         room['players'].append({
             'key': key, 'name': name, 'gone': False, 'score': 0, 'gain': 0,
-            'hand': [], 'card': None, 'vote': None, 'ready': False, 'wait': room['phase'] not in ('lobby', 'end'),
+            'hand': [], 'card': None, 'vote': None, 'plan': None, 'ready': False, 'wait': room['phase'] not in ('lobby', 'end'),
         })
     regroup(room, now)
 
@@ -106,6 +106,8 @@ def next_round(room, now):
     room['discard'] += room['table']
     for p in players:
         p.update(card=None, vote=None, gain=0, ready=False, wait=False)
+        if p['plan'] and p['plan']['card'] not in p['hand']:
+            p['plan'] = None  # загаданную заранее карту уже подложили
         while len(p['hand']) < HAND:
             if not room['deck']:
                 room['deck'] = random.sample(room['discard'], len(room['discard']))
@@ -117,13 +119,7 @@ def next_round(room, now):
         leader = (leader + 1) % len(players)
     room.update(phase='clue', leader=leader, clue='', note='', table=[], round=room['round'] + 1,
                 deadline=now + CLUE_TIME, paused=None)
-
-
-def give_clue(room, i, card, clue, note, now):
-    player = room['players'][i]
-    if i == room['leader'] and card in player['hand'] and clue:
-        player['card'] = card
-        room.update(phase='play', clue=clue, note=note, deadline=now + room['time'])
+    check_done(room, now)
 
 
 def start_vote(room, now):
@@ -170,9 +166,15 @@ def to_lobby(room):
 
 
 def check_done(room, now):
-    """Все сделали ход — следующая фаза, не дожидаясь конца времени."""
+    """Ведущий загадал или все сделали ход — следующая фаза, не дожидаясь конца времени."""
     phase = room['phase']
-    if phase == 'play' and all(p['card'] is not None for p in guessers(room)):
+    if phase == 'clue':
+        leader = room['players'][room['leader']]
+        plan = leader['plan']
+        if plan:
+            leader.update(card=plan['card'], plan=None)
+            room.update(phase='play', clue=plan['clue'], note=plan['note'], deadline=now + room['time'])
+    elif phase == 'play' and all(p['card'] is not None for p in guessers(room)):
         start_vote(room, now)
     elif phase == 'vote' and all(p['vote'] is not None for p in guessers(room)):
         count_score(room, now)
@@ -202,6 +204,12 @@ def act(room, i, action, data, now):
         target = data['player']
         if target != i and target < len(room['players']) and room['players'][target]['name'] == data['target']:
             leave(room, target, now)
+    elif action == 'clue' and card in player['hand']:
+        # Загадать можно и заранее: карта уйдёт на стол, как только игрок станет ведущим. Пустая ассоциация — передумал
+        clue, note = (str(data.get(k, '')).strip() for k in ('clue', 'note'))
+        player['plan'] = {'card': card, 'clue': clue[:100], 'note': note[:300]} if clue else None
+        if room['paused'] is None:
+            check_done(room, now)
     elif room['paused'] is not None:
         if action == 'finish':
             finish(room)
@@ -210,9 +218,6 @@ def act(room, i, action, data, now):
         room['time'] = max(15, min(300, int(data['time'])))
     elif action == 'start' and phase == 'lobby' and i == host(room):
         start(room, now)
-    elif action == 'clue' and phase == 'clue':
-        clue, note = (str(data.get(k, '')).strip() for k in ('clue', 'note'))
-        give_clue(room, i, card, clue[:100], note[:300], now)
     elif action == 'play' and phase == 'play' and i != room['leader'] and card in player['hand']:
         player['card'] = card
         check_done(room, now)
@@ -246,7 +251,7 @@ def view(room, i, now):
         'me': i, 'host': host(room), 'paused': room['paused'] is not None, 'min': MIN_PLAYERS,
         'players': [player(p) for p in room['players']],
         'note': room['note'] if opened else '',
-        'hand': me['hand'], 'card': me['card'], 'vote': me['vote'],
+        'plan': me['plan'] and me['plan']['card'], 'hand': me['hand'], 'card': me['card'], 'vote': me['vote'],
         'table': room['table'] if phase in ('vote', 'score') else [],
         'left': max(0, round(room['deadline'] - now, 1)) if room['deadline'] else None,
     }

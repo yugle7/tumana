@@ -145,12 +145,49 @@ class Test(unittest.TestCase):
         self.now += 5000
         v = self.call(self.leader)
         self.assertEqual((v['phase'], v['paused'], v['left']), ('clue', True, None))
-        self.call(self.leader, 'clue', card=v['hand'][0], clue='на паузе нельзя')
-        self.assertEqual(self.room['phase'], 'clue')
         v = self.call(x, 'join', name='x')
         self.assertEqual((v['paused'], v['left']), (False, game.CLUE_TIME - 100))
         self.call(y, 'leave')
         self.assertEqual(self.call(x, 'finish')['phase'], 'end')
+
+    def test_pause_clue(self):
+        """Загаданное на паузе уйдёт на стол, когда игра продолжится."""
+        self.begin('abc')
+        self.call(self.others[0], 'leave')
+        self.call(self.leader, 'clue', card=self.call(self.leader)['hand'][0], clue='туман')
+        self.assertEqual(self.room['phase'], 'clue')
+        self.assertEqual(self.call(self.others[0], 'join', name='x')['phase'], 'play')
+
+    def test_plan(self):
+        """Загадано заранее: карта ждёт очереди игрока, её можно сменить или отменить, другие о ней не знают."""
+        self.begin()
+        x = 'abcd'[(self.room['leader'] + 1) % 4]
+        first, second, third = self.call(x)['hand'][1:4]
+        self.assertEqual(self.call(x, 'clue', card=first, clue='раз')['plan'], first)
+        self.assertEqual(self.room['phase'], 'clue')
+        self.assertIsNone(self.call(x, 'clue', card=first, clue=' ')['plan'])
+        self.call(x, 'clue', card=second, clue='два')
+        self.assertIsNone(self.call(self.leader)['plan'])
+        self.to_vote()
+        self.call(x, 'clue', card=third, clue='три', note='почему')
+        for k in self.others:
+            self.call(k, 'vote', card=self.secret)
+        self.now += game.SCORE_TIME
+        v = self.call(x)
+        self.assertEqual((v['phase'], v['clue'], v['card'], v['plan'], v['left']), ('play', 'три', third, None, 60))
+        self.assertEqual(v['leader'], v['me'])
+
+    def test_plan_played(self):
+        """Загаданную заранее карту подложили: на своём ходу игрок выбирает заново."""
+        self.begin()
+        x = 'abcd'[(self.room['leader'] + 1) % 4]
+        self.call(x, 'clue', card=self.call(x)['hand'][0], clue='раз')
+        self.to_vote()
+        for k in self.others:
+            self.call(k, 'vote', card=self.secret)
+        self.now += game.SCORE_TIME
+        v = self.call(x)
+        self.assertEqual((v['phase'], v['plan'], v['leader']), ('clue', None, v['me']))
 
     def test_pause_without_leader(self):
         """Ведущий вышел, вместо него пришёл новый игрок: начинается новый раунд."""
@@ -232,6 +269,7 @@ class Test(unittest.TestCase):
             self.assertGreaterEqual(max(p['score'] for p in self.room['players']), 30)
             self.call(keys[self.room['players'].index(game.active(self.room)[0])], 'again')
             self.assertEqual(self.room['phase'], 'lobby')
+            self.call(keys[0], 'clue', card=self.room['players'][0]['hand'][0], clue='игра уже кончилась')
 
 
 if __name__ == '__main__':
