@@ -35,7 +35,7 @@ class Test(unittest.TestCase):
 
     def to_vote(self):
         self.secret = self.call(self.leader)['hand'][0]
-        self.call(self.leader, 'clue', card=self.secret, clue='туман')
+        self.call(self.leader, 'clue', card=self.secret, clue='туман', note='потому что')
         self.cards = {k: self.call(k)['hand'][0] for k in self.others}
         for k in self.others:
             self.call(k, 'play', card=self.cards[k])
@@ -68,12 +68,34 @@ class Test(unittest.TestCase):
         self.call(z, 'vote', card=self.cards[x])
         self.assertEqual(self.gains(), {self.leader: 0, x: 4, y: 3, z: 2})
 
-    def test_no_votes(self):
+    def test_extra_time(self):
+        """Никто не выбрал — времени даётся ещё столько же, выбрал хотя бы один — игра идёт дальше."""
+        self.begin()
+        self.call(self.leader, 'clue', card=self.call(self.leader)['hand'][0], clue='туман')
+        x = self.others[0]
+        for phase, following in ('play', 'vote'), ('vote', 'score'):
+            for _ in range(3):
+                self.now += 61
+                v = self.call(x)
+                self.assertEqual((v['phase'], v['left']), (phase, 60))
+            v = self.call(x)
+            card = next(c for c in v['table'] or v['hand'] if c != v['card'])
+            self.call(x, phase, card=card)
+            self.assertEqual(self.room['phase'], phase)
+            self.now += 60
+            self.assertEqual(self.call(x)['phase'], following)
+        self.assertEqual(sum(p['vote'] is not None for p in self.room['players']), 1)
+
+    def test_note(self):
+        """Объяснение ведущего видно только в итогах раунда."""
         self.begin()
         self.to_vote()
-        self.now += 61
-        self.assertEqual(self.call('a')['phase'], 'score')
-        self.assertEqual(set(self.gains().values()), {0})
+        self.assertEqual({self.call(k)['note'] for k in 'abcd'}, {''})
+        for k in self.others:
+            self.call(k, 'vote', card=self.secret)
+        self.assertEqual({self.call(k)['note'] for k in 'abcd'}, {'потому что'})
+        self.now += game.SCORE_TIME
+        self.assertEqual((self.call('a')['phase'], self.room['note']), ('clue', ''))
 
     def test_wrong_moves(self):
         self.begin()
@@ -97,6 +119,7 @@ class Test(unittest.TestCase):
     def test_late_players(self):
         self.begin()
         self.call(self.leader, 'clue', card=self.call(self.leader)['hand'][0], clue='туман')
+        self.call(self.others[0], 'play', card=self.call(self.others[0])['hand'][0])
         self.now += 61
         v = self.call('a')
         self.assertEqual((v['phase'], len(v['table'])), ('vote', 4))

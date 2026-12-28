@@ -28,10 +28,10 @@
     <h1 data-i18n="title"></h1>
     <form id="join-form" autocomplete="off">
         <input id="name" required maxlength="20" spellcheck="false" data-i18n-placeholder="name" data-i18n-aria-label="name"/>
-        <div class="field">
+        <div id="code-field" class="field">
             <input id="code" maxlength="5" inputmode="numeric" data-i18n-placeholder="code" data-i18n-aria-label="code"/>
             <button data-i18n-aria-label="join">
-                <svg><use href="sprite.svg#join"></use></svg>
+                <svg><use href="sprite.svg#forward"></use></svg>
             </button>
         </div>
         <small id="error" class="red"></small>
@@ -59,6 +59,7 @@
 
     <h1 id="head"></h1>
     <p id="status"></p>
+    <small id="hint"></small>
 
     <section id="lobby">
         <div id="qr"></div>
@@ -67,7 +68,14 @@
         <label class="row"><span data-i18n="time"></span><input id="time" type="number" inputmode="numeric" min="15" max="300"/></label>
     </section>
 
-    <div id="cards" class="cards"></div>
+    <section id="deal">
+        <div class="tabs">
+            <button id="table" data-i18n="table"></button>
+            <button id="hand" data-i18n="hand"></button>
+        </div>
+        <div id="cards" class="cards"></div>
+    </section>
+
     <ol id="players"></ol>
     <button id="next" class="button"></button>
 </article>
@@ -75,9 +83,12 @@
 <!-- Задачки: готовые расклады, сеть не нужна -->
 <article id="puzzle" class="hidden">
     <nav class="row">
-        <span id="puzzle-number"></span>
         <button id="puzzle-exit" data-i18n-aria-label="exit">
-            <svg><use href="sprite.svg#exit"></use></svg>
+            <svg><use href="sprite.svg#back"></use></svg>
+        </button>
+        <span id="puzzle-score"></span>
+        <button id="puzzle-skip" data-i18n-aria-label="ready">
+            <svg><use href="sprite.svg#forward"></use></svg>
         </button>
     </nav>
 
@@ -85,31 +96,47 @@
     <p id="puzzle-status"></p>
     <div id="puzzle-cards" class="cards"></div>
     <small id="puzzle-note"></small>
-    <button id="puzzle-next" class="button"></button>
+    <button id="puzzle-restart" class="button" data-i18n="restart"></button>
 </article>
 
 <!-- Карта крупно и ход ею. Под верхней картой лежит соседняя, её видно, пока верхнюю тянут -->
-<form id="big" class="hidden" autocomplete="off">
+<div id="big" class="hidden">
     <img id="under-image" class="big-image hidden" alt="" draggable="false"/>
     <img id="big-image" class="big-image" alt="" draggable="false"/>
 
     <span id="stamp"></span>
 
-    <button id="close" type="button" data-i18n-aria-label="close">
+    <button id="close" data-i18n-aria-label="close">
         <svg><use href="sprite.svg#close"></use></svg>
     </button>
 
     <div id="action">
-        <input id="clue" maxlength="100" data-i18n-placeholder="clue" data-i18n-aria-label="clue"/>
-        <button id="prev" type="button" data-i18n-aria-label="prev">
+        <button id="prev" data-i18n-aria-label="prev">
             <svg><use href="sprite.svg#prev"></use></svg>
+        </button>
+        <button id="to-draft" data-i18n-aria-label="toDraft">
+            <svg><use href="sprite.svg#write"></use></svg>
         </button>
         <button id="choose">
             <svg><use href="sprite.svg#done"></use></svg>
         </button>
-        <button id="following" type="button" data-i18n-aria-label="following">
+        <button id="following" data-i18n-aria-label="following">
             <svg><use href="sprite.svg#following"></use></svg>
         </button>
+    </div>
+</div>
+
+<!-- Ассоциация к карте: записать заранее, а ведущему — загадать -->
+<form id="draft" class="hidden" autocomplete="off">
+    <button id="draft-close" type="button" data-i18n-aria-label="close">
+        <svg><use href="sprite.svg#close"></use></svg>
+    </button>
+    <img id="draft-image" alt=""/>
+    <textarea id="clue" required rows="1" maxlength="100" data-i18n-placeholder="clue" data-i18n-aria-label="clue"></textarea>
+    <textarea id="note" rows="1" maxlength="300" data-i18n-placeholder="note" data-i18n-aria-label="note"></textarea>
+    <div class="row">
+        <button id="save" class="button" type="button" data-i18n="save"></button>
+        <button id="give" class="button main" data-i18n="toClue"></button>
     </div>
 </form>
 

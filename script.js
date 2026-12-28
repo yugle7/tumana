@@ -27,6 +27,7 @@ const $ = id => document.getElementById(id);
 const mainPage = $('main');
 const joinForm = $('join-form');
 const nameInput = $('name');
+const codeField = $('code-field');
 const codeInput = $('code');
 const errorText = $('error');
 const joinButton = joinForm.querySelector('button');
@@ -52,10 +53,13 @@ const exitButton = $('exit');
 const qrBox = $('qr');
 const headText = $('head');
 const statusText = $('status');
+const hintText = $('hint');
 const lobby = $('lobby');
 const inviteButton = $('invite');
 const limitInput = $('limit');
 const timeInput = $('time');
+const deal = $('deal');
+const tabButtons = [$('table'), $('hand')];
 const cardsGrid = $('cards');
 const playersList = $('players');
 const nextButton = $('next');
@@ -63,25 +67,36 @@ const nextButton = $('next');
 // 3. Задачки
 
 const puzzlePage = $('puzzle');
-const puzzleNumber = $('puzzle-number');
 const puzzleExitButton = $('puzzle-exit');
+const puzzleScore = $('puzzle-score');
+const puzzleSkipButton = $('puzzle-skip');
 const puzzleClue = $('puzzle-clue');
 const puzzleStatus = $('puzzle-status');
 const puzzleCards = $('puzzle-cards');
 const puzzleNote = $('puzzle-note');
-const puzzleNextButton = $('puzzle-next');
+const puzzleRestartButton = $('puzzle-restart');
 
 // 4. Карта крупно
 
-const bigForm = $('big');
+const big = $('big');
 const closeButton = $('close');
 const prevButton = $('prev');
 const followingButton = $('following');
 const bigImage = $('big-image');
 const underImage = $('under-image');
 const stamp = $('stamp');
-const clueInput = $('clue');
+const toDraftButton = $('to-draft');
 const chooseButton = $('choose');
+
+// 5. Ассоциация к карте
+
+const draftForm = $('draft');
+const draftCloseButton = $('draft-close');
+const draftImage = $('draft-image');
+const clueInput = $('clue');
+const noteInput = $('note');
+const saveButton = $('save');
+const giveButton = $('give');
 
 // Состояние
 
@@ -90,6 +105,7 @@ let room = '';    // код комнаты, он же в адресе после
 let state = null; // что видит игрок, ответ сервера (view в server/game.py)
 let offline = false;
 let deadline;
+let tab = 'hand'; // что открыто: стол или рука, они же table и hand в state
 let bigCard;
 let dragX = null; // где палец взял карту
 let dragY;
@@ -97,10 +113,12 @@ let shift = 0;    // насколько карту сдвинули вбок
 let lift = 0;     // и вверх, чтобы сделать ход
 let dragged;      // карту тянули, а не просто тапнули
 
-let puzzle = null; // открытая задачка: {cards, right, clue, note, chosen}
+let drafts = {};   // записанные ассоциации по номерам карт: {clue, note}
+
+let puzzle = null; // открытая задачка: {index, cards, right, clue, note, chosen}
 let rounds = [];   // раунды из игр с друзьями, они же задачки: {cards, clue, note}
 let mute;
-let answers = [];  // ответы на задачки по порядку: угадал или нет
+let answers = [];  // ответы на задачки: угадал или нет, у пропущенных пусто
 
 // Генераторы HTML
 
@@ -111,11 +129,12 @@ const cardUrl = card => `cards/${card}.jpg`;
 const cardHtml = (card, mark, names = '') =>
     `<button class="card ${mark}" onclick="toOpen(${card})"><img src="${cardUrl(card)}" alt="${card}"/>${names}</button>`;
 
-const roomCardHtml = card => {
+const handCardHtml = card =>
+    cardHtml(card, card === state.card ? 'chosen' : '', `<small class="draft">${escapeHtml(drafts[card]?.clue || '')}</small>`);
+
+const tableCardHtml = card => {
     const {phase, players, leader} = state;
-    const chosen = card === state.vote || phase === 'play' && card === state.card;
-    const own = phase === 'vote' && card === state.card;
-    const mark = chosen ? 'chosen' : own ? 'own' : '';
+    const mark = card === state.vote ? 'chosen' : phase === 'vote' && card === state.card ? 'own' : '';
     if (phase !== 'score') return cardHtml(card, mark);
 
     const owner = players.findIndex(q => q.card === card);
@@ -148,7 +167,7 @@ const getReasons = (player, i) => {
         : !right ? S.gainNone
         : right === voters ? S.gainAll : S.gainSome;
     return [
-        (points || i === leader && voters) && `+${points} ${reason}`,
+        (points || i === leader) && `+${points} ${reason}`,
         votes && `+${votes} ${S.gainVotes}`
     ].filter(Boolean).join(', ');
 }
@@ -158,7 +177,7 @@ const playerHtml = (player, i) => {
     const playing = phase !== 'lobby' && phase !== 'end';
     const icon = playing && i === leader && phase !== 'score' ? iconHtml('leader', 'yellow') : player.done ? iconHtml('done', 'green') : '';
     return `<li class="row ${player.gone || player.wait ? 'fade' : ''}">
-        <span class="${i === state.me ? 'blue' : ''}">${escapeHtml(player.name)}</span>
+        <span class="${i === me ? 'green' : ''}">${escapeHtml(player.name)}</span>
         ${icon}
         ${me === host && i !== me && !player.gone ? `<button onclick="toKick(${i})" aria-label="${S.kick}">${iconHtml('close', '')}</button>` : ''}
         ${player.gain ? `<span class="green">+${player.gain}</span>` : ''}
@@ -184,6 +203,7 @@ const setOffline = value => {
     offline = value;
     [createButton, joinButton, nextButton].forEach(q => q.disabled = offline);
     createButton.textContent = offline ? S.offline : S.create;
+    codeField.classList.toggle('hidden', offline);
     if (state) setRoom();
 }
 
@@ -219,6 +239,7 @@ const toMain = (error = '') => {
     state = null;
     puzzle = null;
     toClose();
+    closeDraft();
     closeModal();
     showPage(mainPage);
     setWakeLock();
@@ -235,6 +256,10 @@ const setState = res => {
     if (changed || res.paused) toClose();
     if (changed) scrollTo(0, 0);
     state = res;
+    if (changed) {
+        tab = state.table.length ? 'table' : 'hand';
+        if (isMyTurn() && state.phase !== 'clue') closeDraft(); // записанное сохранено, а время идёт
+    }
     if (isMyTurn() && (changed || !wasMyTurn)) toSignal();
     if (changed && res.phase === 'score') saveRound();
     room = res.id;
@@ -302,13 +327,13 @@ document.onvisibilitychange = setWakeLock;
 
 // Раунд, где угадали не все, становится задачкой
 const saveRound = () => {
-    const {players, leader, table, clue} = state;
+    const {players, leader, table, clue, note} = state;
     const {right, voters} = getResult();
     const card = players[leader].card;
     if (!right || right === voters || rounds.some(q => q.clue === clue && q.cards[0] === card)) return;
 
     const cards = [card, ...table.filter(q => q !== card)];
-    rounds.push({cards, clue, note: S.savedNote(players[leader].name, right, voters)});
+    rounds.push({cards, clue, note: note || S.savedNote(players[leader].name, right, voters)});
     localStorage.setItem('rounds', JSON.stringify(rounds));
 }
 
@@ -327,21 +352,26 @@ const getStatus = () => {
     }
     if (state.paused) return S.paused(state.min - players.filter(q => !q.gone).length, room);
     if (players[me].wait) return S.late;
-    if (phase === 'clue') return me === leader ? S.yourClue : S.waitClue(name);
     if (phase === 'score') {
         const {right, voters} = getResult();
-        return !voters ? S.score.empty : !right ? S.score.none : right === voters ? S.score.all : S.score.some(right, voters);
+        return !right ? S.score.none : right === voters ? S.score.all : S.score.some(right, voters);
     }
     if (phase === 'end') return '';
-    if (me === leader || players[me].done) return S.wait;
+    if (me === leader) return S.leader;
+    if (phase === 'clue') return S.waitClue(name);
+    if (players[me].done) return S.wait;
     return phase === 'play' ? S.yourPlay : S.yourVote(name);
 }
 
-const getCards = () => {
-    if (puzzle) return puzzle.cards;
-    if (state.phase === 'lobby' || state.phase === 'end') return [];
-    return state.table.length ? state.table : state.hand;
+// Под статусом: что делать ведущему, а в итогах раунда — его объяснение
+const getHint = () => {
+    const {phase, paused, players, leader, me, note} = state;
+    if (phase === 'score') return note && `${players[leader].name}: ${note}`;
+    if (me !== leader || paused || phase === 'lobby' || phase === 'end') return '';
+    return phase === 'clue' ? S.yourClue : S.wait;
 }
+
+const getCards = () => puzzle ? puzzle.cards : state[tab];
 
 const setRoom = () => {
     const {phase, players, me} = state;
@@ -352,6 +382,7 @@ const setRoom = () => {
     headText.textContent = inLobby ? room : inEnd ? S.end : state.clue;
     statusText.textContent = offline ? S.offline : getStatus();
     statusText.classList.toggle('red', offline);
+    hintText.textContent = getHint();
 
     lobby.classList.toggle('hidden', !inLobby);
     if (inLobby) qrBox.innerHTML = qrHtml(location.href);
@@ -360,7 +391,10 @@ const setRoom = () => {
         if (q !== document.activeElement) q.value = state[q.id];
     });
 
-    cardsGrid.innerHTML = getCards().map(roomCardHtml).join('');
+    deal.classList.toggle('hidden', inLobby || inEnd);
+    tabButtons.forEach(q => q.classList.toggle('selected', q.id === tab));
+    cardsGrid.innerHTML = getCards().map(tab === 'table' ? tableCardHtml : handCardHtml).join('') || `<small>${S.noCards}</small>`;
+    giveButton.classList.toggle('hidden', !canGive());
 
     const rows = players.map((q, i) => [q, i]);
     if (inEnd) rows.sort(([a], [b]) => b.score - a.score);
@@ -373,14 +407,22 @@ const setRoom = () => {
     ));
 }
 
+tabButtons.forEach(q => q.onclick = () => {
+    tab = q.id;
+    setRoom();
+});
+
 // Карта крупно
 
 const canChoose = card => {
-    const {phase, me, leader, players} = state;
+    const {phase, me, leader, players, hand, table} = state;
     if (state.paused || players[me].wait) return false;
-    if (phase === 'clue') return me === leader;
-    return me !== leader && (phase === 'play' || phase === 'vote' && card !== state.card);
+    if (phase === 'clue') return me === leader && hand.includes(card);
+    if (phase === 'play') return me !== leader && hand.includes(card);
+    return phase === 'vote' && me !== leader && table.includes(card) && card !== state.card;
 }
+
+const canGive = () => state.phase === 'clue' && canChoose(bigCard);
 
 // Что можно сделать картой — надпись на ней. Пусто — карту можно только рассмотреть
 const getMove = card => {
@@ -390,21 +432,22 @@ const getMove = card => {
 
 const toOpen = card => {
     const move = getMove(card);
-    const withClue = !!move && state?.phase === 'clue';
     bigCard = card;
     bigImage.src = cardUrl(card);
     setDrag(0, 0);
-    clueInput.classList.toggle('hidden', !withClue);
-    clueInput.required = withClue;
     chooseButton.title = move;
     chooseButton.disabled = !move;
     stamp.textContent = move;
-    bigForm.classList.remove('hidden');
+    // Ведущий загадывает там же, где записывают ассоциацию, поэтому кнопка у него одна
+    const toGive = !puzzle && canGive();
+    chooseButton.querySelector('use').setAttribute('href', `sprite.svg#${toGive ? 'write' : 'done'}`);
+    toDraftButton.classList.toggle('hidden', !!puzzle || toGive);
+    big.classList.remove('hidden');
 }
 
 const toClose = () => {
     dragX = null;
-    bigForm.classList.add('hidden');
+    big.classList.add('hidden');
 }
 
 // Листание по кругу: step = 1 вперёд, -1 назад
@@ -444,9 +487,9 @@ const toFlip = step => {
 prevButton.onclick = () => toFlip(-1);
 followingButton.onclick = () => toFlip(1);
 
-const onControl = e => e.target.closest('button, input');
+const onControl = e => e.target.closest('button');
 
-bigForm.onpointerdown = e => {
+big.onpointerdown = e => {
     if (onControl(e)) return;
     dragged = false;
     dragX = e.isPrimary ? e.clientX : null; // второй палец — это масштаб
@@ -454,9 +497,9 @@ bigForm.onpointerdown = e => {
     setDrag(0, 0);
 }
 
-bigForm.onpointermove = e => {
+big.onpointermove = e => {
     if (dragX === null) return;
-    bigForm.setPointerCapture(e.pointerId);
+    big.setPointerCapture(e.pointerId);
     const x = e.clientX - dragX;
     const y = dragY - e.clientY;
     if (y > Math.abs(x) && !chooseButton.disabled) setDrag(0, y);
@@ -464,49 +507,92 @@ bigForm.onpointermove = e => {
     dragged ||= Math.hypot(x, y) > 5;
 }
 
-bigForm.onpointerup = () => {
+big.onpointerup = () => {
     if (dragX === null) return;
     dragX = null;
     if (Math.abs(shift) > 60) return toFlip(shift < 0 ? 1 : -1);
     const chosen = lift > LIFT;
     bigImage.animate([{transform: dragCss(shift, lift)}, {transform: dragCss(0, 0)}], {duration: 200, easing: 'ease-out'});
     setDrag(0, 0);
-    if (chosen) bigForm.requestSubmit(); // без ассоциации браузер сам попросит её написать
+    if (chosen) toChoose();
 }
 
-bigForm.onpointercancel = () => {
+big.onpointercancel = () => {
     dragX = null;
     setDrag(0, 0);
 }
 
 // Тап по карте закрывает её, а конец перетаскивания — нет
-bigForm.onclick = e => {
+big.onclick = e => {
     if (!dragged && !onControl(e)) toClose();
 }
 
 document.onkeydown = e => {
-    if (bigForm.classList.contains('hidden')) return;
+    if (!draftForm.classList.contains('hidden')) return e.key === 'Escape' && closeDraft();
+    if (big.classList.contains('hidden')) return;
     if (e.key === 'Escape') toClose();
-    if (e.target === clueInput) return; // стрелки двигают курсор в тексте
     if (e.key === 'ArrowLeft') toFlip(-1);
     if (e.key === 'ArrowRight') toFlip(1);
 }
 
 closeButton.onclick = toClose;
 
-bigForm.onsubmit = e => {
-    e.preventDefault();
+const toChoose = () => {
+    if (state?.phase === 'clue') return toDraft();
     toClose();
-    if (puzzle) return toSolve(bigCard);
-    toAct(state.phase, {card: bigCard, clue: clueInput.value});
-    clueInput.value = '';
+    puzzle ? toSolve(bigCard) : toAct(state.phase, {card: bigCard});
+}
+
+chooseButton.onclick = toChoose;
+
+// Ассоциация к карте. Сохраняется на устройстве, пока её пишут
+
+const toDraft = () => {
+    const {clue = '', note = ''} = drafts[bigCard] || {};
+    draftImage.src = cardUrl(bigCard);
+    clueInput.value = clue;
+    noteInput.value = note;
+    draftForm.classList.remove('hidden');
+    setHeights();
+    setRoom();
+}
+
+const closeDraft = () => draftForm.classList.add('hidden');
+
+// Поля растут вместе с текстом
+const setHeights = () => [clueInput, noteInput].forEach(q => {
+    q.style.height = 'auto';
+    q.style.height = q.scrollHeight + 'px';
+});
+
+draftForm.oninput = () => {
+    drafts[bigCard] = {clue: clueInput.value, note: noteInput.value};
+    localStorage.setItem('drafts', JSON.stringify(drafts));
+    setHeights();
+}
+
+toDraftButton.onclick = toDraft;
+
+saveButton.onclick = draftCloseButton.onclick = () => {
+    closeDraft();
+    setRoom();
+}
+
+draftForm.onsubmit = e => {
+    e.preventDefault();
+    closeDraft();
+    toClose();
+    toAct('clue', {card: bigCard, ...drafts[bigCard]});
 }
 
 // Задачки
 
-const toPuzzle = () => {
-    const next = getPuzzles()[answers.length];
-    puzzle = next ? {...next, cards: shuffle(next.cards), right: next.cards[0]} : {cards: []};
+// Первая нерешённая задачка, начиная с номера from. Пропущенные ещё вернутся по кругу
+const toPuzzle = from => {
+    const all = getPuzzles();
+    const index = all.map((_, i) => (from + i) % all.length).find(i => answers[i] == null);
+    const next = all[index];
+    puzzle = next ? {...next, index, cards: shuffle(next.cards), right: next.cards[0]} : {cards: []};
     setPuzzle();
     showPage(puzzlePage);
     scrollTo(0, 0);
@@ -524,7 +610,8 @@ const shuffle = cards => cards.map(q => [Math.random(), q]).sort(([a], [b]) => a
 
 const toSolve = card => {
     puzzle.chosen = card;
-    saveAnswers([...answers, card === puzzle.right]);
+    answers[puzzle.index] = card === puzzle.right;
+    saveAnswers(answers);
     setPuzzle();
 }
 
@@ -535,22 +622,22 @@ const saveAnswers = res => {
 
 const setPuzzle = () => {
     const {cards, clue, note, chosen, right} = puzzle;
-    const solved = `${S.solved} ${answers.filter(Boolean).length} ${S.of} ${answers.length}`;
 
-    puzzleNumber.textContent = clue ? `${S.puzzle} ${answers.length + (chosen ? 0 : 1)} ${S.of} ${getPuzzles().length}` : S.title;
+    puzzleScore.textContent = `${answers.filter(Boolean).length} / ${answers.filter(q => q != null).length}`;
     puzzleClue.textContent = clue || S.end;
-    puzzleStatus.textContent = !clue ? solved : !chosen ? S.guess : `${chosen === right ? S.right : S.wrong} ${solved}`;
+    puzzleStatus.textContent = !clue ? S.solvedAll : !chosen ? S.guess : chosen === right ? S.right : S.wrong;
     puzzleCards.innerHTML = cards.map(puzzleCardHtml).join('');
     puzzleNote.textContent = chosen ? note : '';
-    puzzleNextButton.textContent = clue ? S.ready : S.restart;
-    puzzleNextButton.classList.toggle('hidden', !!clue && !chosen);
+    puzzleSkipButton.classList.toggle('active', !!chosen);
+    puzzleRestartButton.classList.toggle('hidden', !!clue);
 }
 
-toPuzzlesButton.onclick = toPuzzle;
+toPuzzlesButton.onclick = () => toPuzzle(0);
 
-puzzleNextButton.onclick = () => {
-    if (!puzzle.clue) saveAnswers([]);
-    toPuzzle();
+puzzleSkipButton.onclick = puzzleRestartButton.onclick = () => {
+    if (puzzle.clue) return toPuzzle(puzzle.index + 1);
+    saveAnswers([]);
+    toPuzzle(0);
 }
 
 puzzleExitButton.onclick = () => toMain();
@@ -639,10 +726,12 @@ window.onhashchange = () => location.reload();
         localStorage.setItem('deck', DECK);
         localStorage.removeItem('rounds');
         localStorage.removeItem('answers');
+        localStorage.removeItem('drafts');
     }
     setMute(!!localStorage.getItem('mute'));
     rounds = JSON.parse(localStorage.getItem('rounds')) || [];
     answers = JSON.parse(localStorage.getItem('answers')) || [];
+    drafts = JSON.parse(localStorage.getItem('drafts')) || {};
 
     room = location.hash.slice(1);
     // По ссылке друга комната откроется, только если игрок уже в ней, иначе — вход с готовым кодом

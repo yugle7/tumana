@@ -1,7 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg">
-    <symbol id="join" viewBox="0 0 24 24">
+    <symbol id="forward" viewBox="0 0 24 24">
         <line x1="3" y1="12" x2="21" y2="12"/>
         <polyline points="14 5, 21 12, 14 19"/>
+    </symbol>
+    <symbol id="back" viewBox="0 0 24 24">
+        <line x1="3" y1="12" x2="21" y2="12"/>
+        <polyline points="10 5, 3 12, 10 19"/>
     </symbol>
     <symbol id="sound" viewBox="0 0 24 24">
         <path d="M11 5L6 9H3v6h3l5 4z"/>
@@ -32,6 +36,9 @@
     </symbol>
     <symbol id="done" viewBox="0 0 24 24">
         <polyline points="4 13, 9 18, 20 6"/>
+    </symbol>
+    <symbol id="write" viewBox="0 0 24 24">
+        <path d="M4 20l1-5L16 4l4 4L9 19z"/>
     </symbol>
     <symbol id="leader" viewBox="0 0 24 24">
         <path d="M3 7l5 5 4-8 4 8 5-5-2 12H5z"/>

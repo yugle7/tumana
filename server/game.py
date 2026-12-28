@@ -10,12 +10,13 @@ MIN_PLAYERS = 3
 MAX_PLAYERS = 10
 CLUE_TIME = 180  # ведущий, который пропал, не должен останавливать игру
 SCORE_TIME = 40
+CHOICE = {'play': 'card', 'vote': 'vote'}  # что выбирают все, кроме ведущего
 
 
 def new_room(id, cards):
     return {
         'id': id, 'v': 0, 'phase': 'lobby', 'cards': cards, 'limit': 30, 'time': 60,
-        'players': [], 'leader': 0, 'round': 0, 'clue': '', 'table': [], 'deck': [], 'discard': [], 'deadline': None,
+        'players': [], 'leader': 0, 'round': 0, 'clue': '', 'note': '', 'table': [], 'deck': [], 'discard': [], 'deadline': None,
         'paused': None,  # сколько секунд оставалось, когда игроков стало меньше трёх
     }
 
@@ -114,15 +115,15 @@ def next_round(room, now):
     leader = (room['leader'] + 1) % len(players)
     while players[leader]['gone']:
         leader = (leader + 1) % len(players)
-    room.update(phase='clue', leader=leader, clue='', table=[], round=room['round'] + 1,
+    room.update(phase='clue', leader=leader, clue='', note='', table=[], round=room['round'] + 1,
                 deadline=now + CLUE_TIME, paused=None)
 
 
-def give_clue(room, i, card, clue, now):
+def give_clue(room, i, card, clue, note, now):
     player = room['players'][i]
     if i == room['leader'] and card in player['hand'] and clue:
         player['card'] = card
-        room.update(phase='play', clue=clue, deadline=now + room['time'])
+        room.update(phase='play', clue=clue, note=note, deadline=now + room['time'])
 
 
 def start_vote(room, now):
@@ -180,8 +181,13 @@ def check_done(room, now):
 
 
 def tick(room, now):
-    if room['deadline'] and now >= room['deadline']:
-        {'clue': next_round, 'play': start_vote, 'vote': count_score, 'score': next_round}[room['phase']](room, now)
+    if not room['deadline'] or now < room['deadline']:
+        return
+    phase = room['phase']
+    if phase in CHOICE and all(p[CHOICE[phase]] is None for p in guessers(room)):
+        room['deadline'] = now + room['time']  # никто не успел выбрать: ещё столько же времени
+    else:
+        {'clue': next_round, 'play': start_vote, 'vote': count_score, 'score': next_round}[phase](room, now)
 
 
 def act(room, i, action, data, now):
@@ -205,7 +211,8 @@ def act(room, i, action, data, now):
     elif action == 'start' and phase == 'lobby' and i == host(room):
         start(room, now)
     elif action == 'clue' and phase == 'clue':
-        give_clue(room, i, card, str(data.get('clue', '')).strip()[:100], now)
+        clue, note = (str(data.get(k, '')).strip() for k in ('clue', 'note'))
+        give_clue(room, i, card, clue[:100], note[:300], now)
     elif action == 'play' and phase == 'play' and i != room['leader'] and card in player['hand']:
         player['card'] = card
         check_done(room, now)
@@ -221,11 +228,11 @@ def act(room, i, action, data, now):
 
 
 def view(room, i, now):
-    """Что видит игрок i: без чужих рук, а до подсчёта — и без чужих карт и голосов."""
+    """Что видит игрок i: без чужих рук, а до подсчёта — и без чужих карт, голосов и объяснения ведущего."""
     phase = room['phase']
     me = room['players'][i]
     opened = phase == 'score'
-    done = {'play': 'card', 'vote': 'vote'}.get(phase)
+    done = CHOICE.get(phase)
 
     def player(p):
         res = {k: p[k] for k in ('name', 'score', 'gone', 'wait')}
@@ -238,6 +245,7 @@ def view(room, i, now):
         **{k: room[k] for k in ('id', 'v', 'phase', 'limit', 'time', 'leader', 'round', 'clue')},
         'me': i, 'host': host(room), 'paused': room['paused'] is not None, 'min': MIN_PLAYERS,
         'players': [player(p) for p in room['players']],
+        'note': room['note'] if opened else '',
         'hand': me['hand'], 'card': me['card'], 'vote': me['vote'],
         'table': room['table'] if phase in ('vote', 'score') else [],
         'left': max(0, round(room['deadline'] - now, 1)) if room['deadline'] else None,
