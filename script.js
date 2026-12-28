@@ -1,5 +1,5 @@
 // Облачная функция из server/. На своём компьютере API отдаёт server/local.py
-const API_URL = location.hostname === 'yugle7.github.io' ? 'https://functions.yandexcloud.net/<id>' : 'api';
+const API_URL = location.hostname === 'yugle7.github.io' ? 'https://functions.yandexcloud.net/d4eoqo3pon58j1uqr1bn' : 'api';
 const POLL = 1500;
 
 // Язык
