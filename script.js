@@ -198,7 +198,7 @@ const onKick = player => me === getHost(room) && player !== me && !player.gone ?
 
 // До игры каждый игрок — карта на столе, а свободное место лежит рубашкой вверх. isNew — карта переворачивается
 const seatHtml = (player, isNew) => player ? `<li ${onKick(player)}>
-        <img class="${isNew ? 'new' : ''}" src="${cardUrl((+room.id + +player.seat) % room.cards + 1)}" alt=""/>
+        <img class="${isNew ? 'new' : ''}" src="players/${(+room.id + +player.seat) % FACES + 1}.svg" alt=""/>
         ${nameHtml(player)}
     </li>` : '<li><div class="back"></div><span>?</span></li>';
 
