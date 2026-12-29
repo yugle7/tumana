@@ -229,7 +229,7 @@ nav.row {
 .cards, .lobby {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
+    gap: 14px;
     align-items: start;
 }
 
@@ -253,9 +253,9 @@ nav.row {
 
 .back { background-image: url("icon.svg"); }
 
-/* Карты лежат чуть вразнобой */
-.card, .cards > .back, .lobby li { rotate: 2deg; }
-:is(.card, .cards > .back, .lobby li):nth-child(odd) { rotate: -2deg; }
+/* Карты лежат чуть вразнобой, но друг друга не касаются, даже в рамке */
+.card, .cards > .back, .lobby li { --tilt: 1deg; rotate: var(--tilt); }
+:is(.card, .cards > .back, .lobby li):nth-child(odd) { --tilt: -1deg; }
 
 /* Имена под картой: чья она, корона у ведущего, и мельче — кто за неё голосовал */
 .card .crown { display: inline-block; margin-left: 5px; vertical-align: -3px; }
@@ -282,7 +282,7 @@ nav.row {
 .line-end { padding-right: 15px; }
 
 #hint, #modal-note { margin-top: -15px; }
-#modal-note.name { font-size: 22px; font-weight: 600; overflow-wrap: anywhere; }
+#modal-note.name { font-size: 22px; overflow-wrap: anywhere; }
 #timer { margin-right: 30px; }
 
 /* Игроки: в --own цвет игрока */
@@ -300,10 +300,10 @@ nav.row {
 .lobby li { text-align: center; }
 .lobby li:has(.back) { animation: sway 3s ease-in-out infinite alternate; }
 .lobby img { display: block; }
-.lobby span { color: gray; font-weight: 600; }
+.lobby span { color: gray; }
 .lobby .new { animation: flip .6s; }
 
-@keyframes sway { to { rotate: 1deg; } }
+@keyframes sway { to { rotate: calc(-1 * var(--tilt)); } }
 @keyframes flip { from { transform: perspective(600px) rotateY(90deg); } }
 
 /* В игре — строки, линия под строкой показывает, сколько осталось до победы */
@@ -333,7 +333,7 @@ nav.row {
 #players :is(i, b) { margin-left: auto; }
 #players i { color: gray; }
 #players i + b { margin-left: 10px; }
-#players b { font: 600 22px/29px system-ui, sans-serif; color: var(--own); }
+#players b { font-size: 22px; line-height: 29px; color: var(--own); }
 #players small { order: 2; width: 100%; }
 
 #invite { display: block; margin: 0 auto; }
