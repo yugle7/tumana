@@ -40,6 +40,7 @@ const tip = $('tip');
 const closeTipButton = $('close-tip');
 const modal = $('modal');
 const modalText = $('modal-text');
+const modalNote = $('modal-note');
 const modalYes = $('modal-yes');
 const modalNo = $('modal-no');
 
@@ -58,7 +59,8 @@ const statusText = $('status');
 const hintText = $('hint');
 const lobby = $('lobby');
 const inviteButton = $('invite');
-const settings = [$('limit'), $('think'), $('time'), $('size')];
+const settings = $('settings');
+const settingInputs = settings.querySelectorAll('input');
 const deal = $('deal');
 const tabButtons = [$('table'), $('hand')];
 const cardsGrid = $('cards');
@@ -421,10 +423,7 @@ const setRoom = () => {
 
     lobby.classList.toggle('hidden', !inLobby);
     if (inLobby) qrBox.innerHTML = qrHtml(location.href);
-    settings.forEach(q => {
-        q.disabled = me !== state.host;
-        if (q !== document.activeElement) q.value = state[q.id];
-    });
+    settings.classList.toggle('hidden', me !== state.host);
 
     deal.classList.toggle('hidden', inLobby || inEnd);
     setCards();
@@ -725,9 +724,21 @@ joinForm.onsubmit = e => {
 
 createButton.onclick = () => nameInput.reportValidity() && toEnter('create', '', {cards: CARDS});
 
-nextButton.onclick = () => toAct(state.paused ? 'finish' : {lobby: 'start', end: 'again', score: 'ready'}[state.phase]);
+// Настройки игры хранятся на телефоне создателя и уходят на сервер один раз, вместе с её началом
+const getSettings = () => {
+    const res = {};
+    settingInputs.forEach(q => res[q.id] = q.value = Math.max(q.min, Math.min(q.max, q.value)));
+    save('settings', res);
+    return res;
+}
 
-lobby.onchange = () => toAct('set', Object.fromEntries(settings.map(q => [q.id, +q.value])));
+settings.onchange = getSettings;
+
+nextButton.onclick = () => {
+    if (state.paused) return toAct('finish');
+    if (state.phase === 'lobby') return toAct('start', getSettings());
+    toAct(state.phase === 'end' ? 'again' : 'ready');
+}
 
 // Галочка на секунду вместо значка: код скопирован
 copyButton.onclick = () => navigator.clipboard.writeText(room).then(() => {
@@ -749,7 +760,7 @@ const toExit = () => {
 
 exitButton.onclick = () => state.phase === 'lobby' || state.phase === 'end'
     ? toExit()
-    : showModal(S.exitQuestion(room), toExit);
+    : showModal(S.exitQuestion, toExit, S.exitNote(room));
 
 const toKick = player => {
     const target = state.players[player].name;
@@ -771,13 +782,15 @@ tip.onclick = e => e.target === tip && closeTip();
 
 // Вопрос «Да / Нет»
 
-const showModal = (text, action) => {
+const showModal = (text, action, note = '') => {
     modalText.textContent = text;
+    modalNote.textContent = note;
     modalYes.onclick = () => {
         closeModal();
         action();
     }
     modal.classList.remove('hidden');
+    modalYes.focus(); // Enter — «Да»
 }
 
 const closeModal = () => modal.classList.add('hidden');
@@ -805,6 +818,7 @@ window.onhashchange = () => location.reload();
     rounds = load('rounds', []);
     answers = load('answers', []);
     drafts = load('drafts', {});
+    Object.entries(load('settings', {})).forEach(([id, value]) => $(id).value = value);
 
     room = location.hash.slice(1);
     // По ссылке друга комната откроется, только если игрок уже в ней, иначе — вход с готовым кодом

@@ -22,17 +22,17 @@ class Test(unittest.TestCase):
         data = {'room': getattr(self, 'id', ''), **data}
         return api.main({'action': action, 'key': key, **data}, self.update, self.now)
 
-    def set(self, key, **data):
-        return self.call(key, 'set', **{'limit': 30, 'think': 120, 'time': 60, 'size': 6, **data})
+    def start(self, key, **settings):
+        self.call(key, 'start', **{'limit': 30, 'think': 120, 'time': 60, 'size': 6, **settings})
 
     @property
     def room(self):
         return json.loads(self.rooms[self.id])
 
-    def begin(self, keys='abcd'):
+    def begin(self, keys='abcd', **settings):
         for k in keys[1:]:
             self.call(k, 'join', name=k)
-        self.call('a', 'start')
+        self.start('a', **settings)
         self.leader = keys[self.room['leader']]
         self.others = [k for k in keys if k != self.leader]
 
@@ -189,9 +189,7 @@ class Test(unittest.TestCase):
 
     def test_times(self):
         """У ведущего своё время, у остальных своё: и подложить, и угадать."""
-        self.assertEqual(self.set('a', think=1)['think'], 30)
-        self.set('a', think=45, time=20)
-        self.begin()
+        self.begin(think=45, time=20)
         self.assertEqual(self.call('a')['left'], 45)
         self.assertEqual(self.call(self.leader, 'clue', card=self.call(self.leader)['hand'][0], clue='туман')['left'], 20)
         self.call(self.others[0], 'play', card=self.call(self.others[0])['hand'][0])
@@ -201,17 +199,19 @@ class Test(unittest.TestCase):
 
     def test_size(self):
         """Карт в руке — сколько задал создатель, но не больше, чем хватит на всех."""
+        self.begin(size=4)
+        self.assertTrue(all(len(p['hand']) == 4 for p in self.room['players']))
+        self.call('a', 'leave')
+        self.call('b', 'leave')
+        self.call('c', 'finish')
+        self.call('c', 'again')
+        self.call('a', 'join', name='a')
         self.call('b', 'join', name='b')
-        self.assertEqual(self.set('b', size=4)['size'], 6)
-        self.assertEqual(self.set('a', size=1)['size'], 3)
-        self.assertEqual(self.set('a', size=99)['size'], 10)
-        self.call('c', 'join', name='c')
-        self.assertEqual(self.call('d', 'join', name='d')['error'], 'full')
-        self.set('a', size=4)
-        self.call('d', 'join', name='d')
-        self.assertEqual(self.set('a', size=10)['size'], 9)
-        self.call('a', 'start')
+        self.start('d', size=10)
+        self.assertEqual(self.room['phase'], 'lobby')
+        self.start('c', size=10)
         self.assertTrue(all(len(p['hand']) == 9 for p in self.room['players']))
+        self.assertEqual(self.call('e', 'join', name='e')['error'], 'full')
 
     def test_plan(self):
         """Загадано заранее: карта ждёт очереди игрока, её можно сменить или отменить, другие о ней не знают."""
@@ -283,25 +283,24 @@ class Test(unittest.TestCase):
         self.assertEqual(len(self.room['players']), 5)
         self.call('a', 'kick', player=4, target='e')
         self.assertEqual(self.call('e')['error'], 'out')
-        self.call('a', 'start')
+        self.start('a')
         self.call('a', 'kick', player=1, target='b')
         self.assertTrue(self.room['players'][1]['gone'])
 
     def test_errors(self):
         self.assertEqual(self.call('x', room='1')['error'], 'room')
         self.assertEqual(self.call('x')['error'], 'out')
-        for k in 'bcdef':
+        for k in 'bcdefghij':
             self.call(k, 'join', name=k)
-        self.assertEqual(self.call('g', 'join', name='g')['error'], 'full')
+        self.assertEqual(self.call('k', 'join', name='k')['error'], 'full')
 
     def test_random_games(self):
         """Партии до конца, колода впритык: карты не теряются и не двоятся, у всех их поровну, а у ведущего и после хода."""
         for n in range(3, 7):
             size = n + 1
             self.id = self.call('a', 'create', name='a', cards=n * 7 + 1)['id']
-            self.set('a', size=size)
             keys = 'abcdef'[:n]
-            self.begin(keys)
+            self.begin(keys, size=size)
             for _ in range(5000):
                 room = self.room
                 if room['phase'] == 'end':

@@ -8,18 +8,14 @@ import random
 MIN_PLAYERS = 3
 MAX_PLAYERS = 10
 SCORE_TIME = 40
-SETTINGS = {  # что и в каких пределах задаёт создатель комнаты
-    'limit': (5, 100),  # до скольки очков играем
-    'think': (30, 600),  # секунд ведущему на ассоциацию
-    'time': (15, 300),  # секунд остальным, чтобы подложить карту, и столько же, чтобы угадать
-    'size': (3, 10),  # карт в руке
-}
+SETTINGS = ('limit', 'think', 'time', 'size')  # до скольки очков, секунд ведущему, секунд остальным, карт в руке
+MIN_SIZE = 3
 CHOICE = {'play': 'card', 'vote': 'vote'}  # что выбирают все, кроме ведущего
 
 
 def new_room(id, cards):
     return {
-        'id': id, 'v': 0, 'phase': 'lobby', 'cards': cards, 'limit': 30, 'think': 120, 'time': 60, 'size': 6,
+        'id': id, 'v': 0, 'phase': 'lobby', 'cards': cards, 'size': MIN_SIZE,
         'players': [], 'leader': 0, 'round': 0, 'clue': '', 'note': '', 'table': [], 'deck': [], 'discard': [], 'deadline': None,
         'paused': None,  # сколько секунд оставалось, когда игроков стало меньше трёх
     }
@@ -98,9 +94,11 @@ def draw(room, player):
     player['hand'].append(room['deck'].pop())
 
 
-def start(room, now):
-    if not MIN_PLAYERS <= len(room['players']) <= capacity(room):
+def start(room, settings, now):
+    if len(room['players']) < MIN_PLAYERS:
         return
+    room.update({k: int(settings[k]) for k in SETTINGS})
+    room['size'] = min(room['size'], (room['cards'] - 1) // len(room['players']))  # чтобы карт хватило всем
     room['deck'] = random.sample(range(1, room['cards'] + 1), room['cards'])
     room['discard'] = []
     room['round'] = 0
@@ -169,7 +167,7 @@ def finish(room):
 
 
 def to_lobby(room):
-    room.update(phase='lobby', table=[], players=[p for p in room['players'] if not p['gone']])
+    room.update(phase='lobby', size=MIN_SIZE, table=[], players=[p for p in room['players'] if not p['gone']])
 
 
 def check_done(room, now):
@@ -225,12 +223,8 @@ def act(room, i, action, data, now):
     elif room['paused'] is not None:
         if action == 'finish':
             finish(room)
-    elif action == 'set' and phase == 'lobby' and i == host(room):
-        for k, (low, high) in SETTINGS.items():
-            room[k] = max(low, min(high, int(data[k])))
-        room['size'] = min(room['size'], (room['cards'] - 1) // len(room['players']))  # чтобы карт хватило всем
     elif action == 'start' and phase == 'lobby' and i == host(room):
-        start(room, now)
+        start(room, data, now)
     elif action == 'play' and phase == 'play' and i != room['leader'] and card in player['hand']:
         player['card'] = card
         check_done(room, now)
@@ -260,7 +254,7 @@ def view(room, i, now):
         return res
 
     return {
-        **{k: room[k] for k in ('id', 'v', 'phase', *SETTINGS, 'leader', 'round', 'clue')},
+        **{k: room[k] for k in ('id', 'v', 'phase', 'leader', 'round', 'clue')},
         'me': i, 'host': host(room), 'paused': room['paused'] is not None, 'min': MIN_PLAYERS,
         'players': [player(p) for p in room['players']],
         'note': room['note'] if opened else '',
