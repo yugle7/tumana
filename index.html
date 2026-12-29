@@ -60,19 +60,18 @@
             <svg><use href="sprite.svg#copy"></use></svg>
         </button>
     </div>
-    <div class="line">
-        <p id="status"></p>
-        <button id="help" data-i18n-aria-label="help">
-            <svg class="blue"><use href="sprite.svg#help"></use></svg>
-        </button>
-    </div>
+    <p class="line-end"><span id="status"></span><button id="help" data-i18n-aria-label="help">
+        <svg class="blue"><use href="sprite.svg#help"></use></svg>
+    </button></p>
     <small id="hint"></small>
 
     <section id="lobby">
         <div id="qr"></div>
         <button id="invite" class="link blue" data-i18n="invite"></button>
         <label class="row"><span data-i18n="limit"></span><input id="limit" type="number" inputmode="numeric" min="5" max="100"/></label>
+        <label class="row"><span data-i18n="think"></span><input id="think" type="number" inputmode="numeric" min="30" max="600"/></label>
         <label class="row"><span data-i18n="time"></span><input id="time" type="number" inputmode="numeric" min="15" max="300"/></label>
+        <label class="row"><span data-i18n="size"></span><input id="size" type="number" inputmode="numeric" min="3" max="10"/></label>
     </section>
 
     <section id="deal">
@@ -137,14 +136,14 @@
 <!-- Ассоциация к карте: записать заранее, а ведущему — загадать -->
 <form id="draft" class="hidden" autocomplete="off">
     <img id="draft-image" alt=""/>
-    <textarea id="clue" required rows="1" maxlength="100" data-i18n-placeholder="clue" data-i18n-aria-label="clue"></textarea>
+    <textarea id="clue" rows="1" maxlength="100" data-i18n-placeholder="clue" data-i18n-aria-label="clue"></textarea>
     <textarea id="note" rows="1" maxlength="300" data-i18n-placeholder="note" data-i18n-aria-label="note"></textarea>
     <div class="row">
         <button id="save" class="button" type="button" data-i18n="save"></button>
         <button id="give" class="button main"></button>
     </div>
     <button id="reject" type="button" data-i18n-aria-label="cancel">
-        <svg><use href="sprite.svg#close"></use></svg>
+        <svg><use href="sprite.svg#prev"></use></svg>
     </button>
 </form>
 

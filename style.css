@@ -105,6 +105,7 @@ button {
 button:active { opacity: .7; }
 
 button:disabled {
+    background: none;
     color: gray;
     border-color: var(--line);
     cursor: default;
@@ -243,43 +244,25 @@ nav.row {
 
 .back { background-image: url("icon.svg"); }
 
-/* Записанная ассоциация под картой: не больше двух строк */
-.draft {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    width: 100%;
-    overflow: hidden;
-}
-
-.card svg {
-    position: absolute;
-    top: 5px;
-    right: 5px;
-    width: 34px;
-    height: 34px;
-    padding: 7px;
-    background: #0008;
-    border-radius: 50%;
-}
-
 .card.own { opacity: .4; }
 .card.chosen img { box-shadow: 0 0 0 4px var(--accent); }
-.card.right img { box-shadow: 0 0 0 4px var(--green); }
+.card:is(.right, .planned) img { box-shadow: 0 0 0 4px var(--green); }
 .card.wrong img { box-shadow: 0 0 0 4px var(--red); }
 
 /* Текст и кнопка сразу за ним */
 .line { display: flex; }
-.line:has(> :empty) { display: none; }
+.line:has(> :empty), .line-end:has(> :empty) { display: none; }
 
 #head { user-select: text; }
 #copy { margin: -5px 0; }
 
-/* Правила: знак вопроса сразу за статусом, чуть выше строки. Кнопка больше значка, чтобы в неё легко попасть */
+/* Правила: знак вопроса висит справа над последней буквой статуса. Кнопка больше значка, чтобы в неё легко попасть */
 #help {
-    align-self: start;
-    margin: -18px -10px -13px;
+    position: absolute;
+    margin: -20px 0 0 -20px;
 }
+
+.line-end { padding-right: 10px; }
 
 #hint { margin-top: -15px; }
 #timer { margin-right: 30px; }
@@ -330,6 +313,12 @@ nav.row {
 
 :is(#big, #reject) svg { stroke: white; }
 
+#close, #reject {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+}
+
 /* Карта крупно: видна целиком, вокруг серый фон */
 
 #big {
@@ -346,12 +335,6 @@ nav.row {
     max-height: 100%;
     border-radius: 20px;
     box-shadow: 0 0 20px #0004;
-}
-
-#close {
-    position: absolute;
-    top: 10px;
-    left: 10px;
 }
 
 #action {
@@ -419,12 +402,6 @@ nav.row {
 }
 
 #draft .row { margin-top: auto; padding-top: 10px; }
-
-#reject {
-    position: fixed;
-    top: 10px;
-    right: 10px;
-}
 
 #modal {
     display: flex;

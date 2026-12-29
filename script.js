@@ -57,8 +57,7 @@ const statusText = $('status');
 const hintText = $('hint');
 const lobby = $('lobby');
 const inviteButton = $('invite');
-const limitInput = $('limit');
-const timeInput = $('time');
+const settings = [$('limit'), $('think'), $('time'), $('size')];
 const deal = $('deal');
 const tabButtons = [$('table'), $('hand')];
 const cardsGrid = $('cards');
@@ -135,11 +134,11 @@ const cardUrl = card => `cards/${card}.jpg`;
 const cardHtml = (card, mark, names = '') =>
     `<button class="card ${mark}" onclick="toOpen(${card})"><img src="${cardUrl(card)}" alt="${card}"/>${names}</button>`;
 
-// Корона — карта загадана заранее и уйдёт на стол, когда игрок станет ведущим
-const handCardHtml = card => cardHtml(card, '', `
-    ${card === state.plan ? iconHtml('leader', 'yellow') : ''}
-    <small class="draft">${escapeHtml(drafts[card]?.clue || '')}</small>
-`);
+// Под картой первое слово ассоциации. В рамке — загаданная заранее: уйдёт на стол, когда игрок станет ведущим
+const handCardHtml = card => {
+    const [word] = drafts[card]?.clue.match(/[^\s.,:;!?…]+/) || [''];
+    return cardHtml(card, card === state.plan ? 'planned' : '', `<small>${escapeHtml(word)}</small>`);
+}
 
 const tableCardHtml = card => {
     const {phase, players, leader} = state;
@@ -420,13 +419,14 @@ const setRoom = () => {
 
     lobby.classList.toggle('hidden', !inLobby);
     if (inLobby) qrBox.innerHTML = qrHtml(location.href);
-    [limitInput, timeInput].forEach(q => {
+    settings.forEach(q => {
         q.disabled = me !== state.host;
         if (q !== document.activeElement) q.value = state[q.id];
     });
 
     deal.classList.toggle('hidden', inLobby || inEnd);
     setCards();
+    setGive();
 
     const order = [...players.keys()];
     if (inEnd) order.sort((a, b) => players[b].score - players[a].score);
@@ -443,11 +443,6 @@ const setCards = () => {
         ...getCards().map(tab === 'table' ? tableCardHtml : handCardHtml),
         ...getBacks().map(() => '<div class="back"></div>')
     ].join('') || `<small>${S.noCards}</small>`;
-
-    // И кнопка под ассоциацией: пока её пишут, карта могла уйти на стол
-    giveButton.classList.toggle('hidden', !getHand().includes(bigCard));
-    giveButton.textContent = bigCard === state.plan ? S.toUnplan : S.toClue;
-    giveButton.formNoValidate = bigCard === state.plan;
 }
 
 tabButtons.forEach(q => q.onclick = () => {
@@ -602,7 +597,15 @@ const toDraft = () => {
     noteInput.value = note;
     draftForm.classList.remove('hidden');
     setHeights();
-    setCards();
+    setGive();
+}
+
+// Пока ассоциацию пишут, карта может уйти на стол
+const setGive = () => {
+    const planned = bigCard === state.plan;
+    giveButton.classList.toggle('hidden', !getHand().includes(bigCard));
+    giveButton.textContent = planned ? S.toUnplan : S.toClue;
+    giveButton.disabled = !planned && !clueInput.value.trim();
 }
 
 const closeDraft = () => draftForm.classList.add('hidden');
@@ -621,6 +624,7 @@ const saveDraft = draft => {
 draftForm.oninput = () => {
     saveDraft({clue: clueInput.value, note: noteInput.value});
     setHeights();
+    setGive();
 }
 
 toDraftButton.onclick = toDraft;
@@ -720,8 +724,7 @@ createButton.onclick = () => nameInput.reportValidity() && toEnter('create', '',
 
 nextButton.onclick = () => toAct(state.paused ? 'finish' : {lobby: 'start', end: 'again', score: 'ready'}[state.phase]);
 
-limitInput.onchange = timeInput.onchange = () =>
-    toAct('set', {limit: +limitInput.value, time: +timeInput.value});
+lobby.onchange = () => toAct('set', Object.fromEntries(settings.map(q => [q.id, +q.value])));
 
 // Галочка на секунду вместо значка: код скопирован
 copyButton.onclick = () => navigator.clipboard.writeText(room).then(() => {

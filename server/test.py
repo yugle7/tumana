@@ -22,6 +22,9 @@ class Test(unittest.TestCase):
         data = {'room': getattr(self, 'id', ''), **data}
         return api.main({'action': action, 'key': key, **data}, self.update, self.now)
 
+    def set(self, key, **data):
+        return self.call(key, 'set', **{'limit': 30, 'think': 180, 'time': 60, 'size': 6, **data})
+
     @property
     def room(self):
         return json.loads(self.rooms[self.id])
@@ -133,7 +136,7 @@ class Test(unittest.TestCase):
 
     def test_lost_leader(self):
         self.begin()
-        self.now += game.CLUE_TIME
+        self.now += 180
         self.assertNotEqual(self.call('a')['leader'], 'abcd'.index(self.leader))
 
     def test_leave_and_return(self):
@@ -153,7 +156,7 @@ class Test(unittest.TestCase):
         v = self.call(self.leader)
         self.assertEqual((v['phase'], v['paused'], v['left']), ('clue', True, None))
         v = self.call(x, 'join', name='x')
-        self.assertEqual((v['paused'], v['left']), (False, game.CLUE_TIME - 100))
+        self.assertEqual((v['paused'], v['left']), (False, 180 - 100))
         self.call(y, 'leave')
         self.assertEqual(self.call(x, 'finish')['phase'], 'end')
 
@@ -164,6 +167,51 @@ class Test(unittest.TestCase):
         self.call(self.leader, 'clue', card=self.call(self.leader)['hand'][0], clue='туман')
         self.assertEqual(self.room['phase'], 'clue')
         self.assertEqual(self.call(self.others[0], 'join', name='x')['phase'], 'play')
+
+    def test_leader_draws(self):
+        """Загаданная карта ушла на стол — ведущий сразу получает новую и может загадать её на будущее."""
+        self.begin()
+        hand = self.call(self.leader)['hand']
+        v = self.call(self.leader, 'clue', card=hand[0], clue='туман')
+        self.assertEqual((v['phase'], v['card'], v['hand'][:5], len(v['hand'])), ('play', hand[0], hand[1:], 6))
+        self.assertEqual(self.call(self.leader, 'clue', card=v['hand'][5], clue='на потом')['plan'], v['hand'][5])
+        self.assertEqual(self.room['phase'], 'play')
+        self.assertEqual(len(self.call(self.others[0], 'play', card=self.call(self.others[0])['hand'][0])['hand']), 6)
+
+    def test_broken_round(self):
+        """Раунд прервался: загаданная карта возвращается в колоду."""
+        self.begin('abc')
+        self.call(self.leader, 'clue', card=self.call(self.leader)['hand'][0], clue='туман')
+        self.call(self.others[0], 'leave')
+        self.assertEqual(self.call('n', 'join', name='n')['round'], 2)
+        cards = self.room['deck'] + self.room['discard'] + sum((p['hand'] for p in self.room['players']), [])
+        self.assertEqual(sorted(cards), list(range(1, 41)))
+
+    def test_times(self):
+        """У ведущего своё время, у остальных своё: и подложить, и угадать."""
+        self.assertEqual(self.set('a', think=1)['think'], 30)
+        self.set('a', think=45, time=20)
+        self.begin()
+        self.assertEqual(self.call('a')['left'], 45)
+        self.assertEqual(self.call(self.leader, 'clue', card=self.call(self.leader)['hand'][0], clue='туман')['left'], 20)
+        self.call(self.others[0], 'play', card=self.call(self.others[0])['hand'][0])
+        self.now += 20
+        v = self.call('a')
+        self.assertEqual((v['phase'], v['left']), ('vote', 20))
+
+    def test_size(self):
+        """Карт в руке — сколько задал создатель, но не больше, чем хватит на всех."""
+        self.call('b', 'join', name='b')
+        self.assertEqual(self.set('b', size=4)['size'], 6)
+        self.assertEqual(self.set('a', size=1)['size'], 3)
+        self.assertEqual(self.set('a', size=99)['size'], 10)
+        self.call('c', 'join', name='c')
+        self.assertEqual(self.call('d', 'join', name='d')['error'], 'full')
+        self.set('a', size=4)
+        self.call('d', 'join', name='d')
+        self.assertEqual(self.set('a', size=10)['size'], 9)
+        self.call('a', 'start')
+        self.assertTrue(all(len(p['hand']) == 9 for p in self.room['players']))
 
     def test_plan(self):
         """Загадано заранее: карта ждёт очереди игрока, её можно сменить или отменить, другие о ней не знают."""
@@ -247,9 +295,11 @@ class Test(unittest.TestCase):
         self.assertEqual(self.call('g', 'join', name='g')['error'], 'full')
 
     def test_random_games(self):
-        """Партии до конца, колода впритык: карты не теряются и не двоятся, руки всегда по 6."""
+        """Партии до конца, колода впритык: карты не теряются и не двоятся, у всех их поровну, а у ведущего и после хода."""
         for n in range(3, 7):
-            self.id = self.call('a', 'create', name='a', cards=n * 6)['id']
+            size = n + 1
+            self.id = self.call('a', 'create', name='a', cards=n * 7 + 1)['id']
+            self.set('a', size=size)
             keys = 'abcdef'[:n]
             self.begin(keys)
             for _ in range(5000):
@@ -257,9 +307,11 @@ class Test(unittest.TestCase):
                 if room['phase'] == 'end':
                     break
                 cards = room['deck'] + room['discard'] + room['table'] + sum((p['hand'] for p in room['players']), [])
-                self.assertEqual(sorted(cards), list(range(1, n * 6 + 1)))
+                if room['phase'] == 'play':
+                    self.assertEqual(len(room['players'][room['leader']]['hand']), size)
+                self.assertEqual(sorted(cards), list(range(1, n * 7 + 2)))
                 if room['phase'] == 'clue':
-                    self.assertTrue(all(len(p['hand']) == 6 for p in room['players']))
+                    self.assertTrue(all(len(p['hand']) == size for p in room['players']))
                 k = random.choice(keys)
                 if random.random() < .05:
                     self.call(k, random.choice(['leave', 'join']), name=k)
