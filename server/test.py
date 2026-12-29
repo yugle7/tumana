@@ -23,7 +23,7 @@ class Test(unittest.TestCase):
         return api.main({'action': action, 'key': key, **data}, self.update, self.now)
 
     def set(self, key, **data):
-        return self.call(key, 'set', **{'limit': 30, 'think': 180, 'time': 60, 'size': 6, **data})
+        return self.call(key, 'set', **{'limit': 30, 'think': 120, 'time': 60, 'size': 6, **data})
 
     @property
     def room(self):
@@ -136,7 +136,7 @@ class Test(unittest.TestCase):
 
     def test_lost_leader(self):
         self.begin()
-        self.now += 180
+        self.now += 120
         self.assertNotEqual(self.call('a')['leader'], 'abcd'.index(self.leader))
 
     def test_leave_and_return(self):
@@ -156,7 +156,7 @@ class Test(unittest.TestCase):
         v = self.call(self.leader)
         self.assertEqual((v['phase'], v['paused'], v['left']), ('clue', True, None))
         v = self.call(x, 'join', name='x')
-        self.assertEqual((v['paused'], v['left']), (False, 180 - 100))
+        self.assertEqual((v['paused'], v['left']), (False, 120 - 100))
         self.call(y, 'leave')
         self.assertEqual(self.call(x, 'finish')['phase'], 'end')
 

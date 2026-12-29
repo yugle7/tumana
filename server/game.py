@@ -19,7 +19,7 @@ CHOICE = {'play': 'card', 'vote': 'vote'}  # что выбирают все, к�
 
 def new_room(id, cards):
     return {
-        'id': id, 'v': 0, 'phase': 'lobby', 'cards': cards, 'limit': 30, 'think': 180, 'time': 60, 'size': 6,
+        'id': id, 'v': 0, 'phase': 'lobby', 'cards': cards, 'limit': 30, 'think': 120, 'time': 60, 'size': 6,
         'players': [], 'leader': 0, 'round': 0, 'clue': '', 'note': '', 'table': [], 'deck': [], 'discard': [], 'deadline': None,
         'paused': None,  # сколько секунд оставалось, когда игроков стало меньше трёх
     }
