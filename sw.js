@@ -1,8 +1,8 @@
-importScripts("data.js"); // отсюда puzzles: картинки задачек нужны без сети
+importScripts("data.js"); // отсюда puzzles, FACES и DECK
 
 const APP_PREFIX = "tumana_";
 const VERSION = "1.0.0";
-const CACHE_NAME = APP_PREFIX + VERSION;
+const CACHE_NAME = `${APP_PREFIX}${VERSION}_${DECK}`; // у новой колоды картинки другие, а имена те же
 
 const URLS = [
     "./",
@@ -14,6 +14,7 @@ const URLS = [
     "sprite.svg",
     "icon.svg",
     "manifest.webmanifest",
+    ...[...Array(FACES)].map((_, i) => `players/${i + 1}.svg`),
     ...new Set(puzzles.flatMap(q => q.cards.map(card => `cards/${card}.jpg`)))
 ];
 
@@ -32,18 +33,21 @@ self.addEventListener("activate", e => {
     })());
 });
 
-// Сначала сеть, без сети — кеш. Ходы игры (POST) идут мимо
+// Сначала сеть, без сети — кеш. А картинки сразу из кеша, свежие скачиваются на следующий раз.
+// Ходы игры (POST) идут мимо
 self.addEventListener("fetch", e => {
     if (e.request.method !== "GET" || !e.request.url.startsWith(self.registration.scope)) return;
 
     e.respondWith((async () => {
         const cache = await caches.open(CACHE_NAME);
-        try {
-            const response = await fetch(e.request, {cache: "no-cache"});
-            if (response.ok) e.waitUntil(cache.put(e.request, response.clone()));
+        const saved = await cache.match(e.request);
+        const fresh = fetch(e.request, {cache: "no-cache"}).then(async response => {
+            if (response.ok) await cache.put(e.request, response.clone());
             return response;
-        } catch {
-            return await cache.match(e.request) || Response.error();
-        }
+        }).catch(() => saved || Response.error());
+
+        if (!saved || !/\/(cards|players)\//.test(e.request.url)) return fresh;
+        e.waitUntil(fresh);
+        return saved;
     })());
 });
