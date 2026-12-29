@@ -52,6 +52,7 @@ const helpButton = $('help');
 const exitButton = $('exit');
 const qrBox = $('qr');
 const headText = $('head');
+const copyButton = $('copy');
 const statusText = $('status');
 const hintText = $('hint');
 const lobby = $('lobby');
@@ -412,6 +413,7 @@ const setRoom = () => {
 
     roundText.textContent = inLobby || inEnd ? S.title : `${S.round} ${state.round}`;
     headText.textContent = inLobby ? room : inEnd ? S.end : state.clue;
+    copyButton.classList.toggle('hidden', !inLobby);
     statusText.textContent = offline ? S.offline : getStatus();
     statusText.classList.toggle('red', offline);
     hintText.textContent = getHint();
@@ -720,6 +722,13 @@ nextButton.onclick = () => toAct(state.paused ? 'finish' : {lobby: 'start', end:
 
 limitInput.onchange = timeInput.onchange = () =>
     toAct('set', {limit: +limitInput.value, time: +timeInput.value});
+
+// Галочка на секунду вместо значка: код скопирован
+copyButton.onclick = () => navigator.clipboard.writeText(room).then(() => {
+    const icon = copyButton.querySelector('use');
+    icon.setAttribute('href', 'sprite.svg#done');
+    setTimeout(() => icon.setAttribute('href', 'sprite.svg#copy'), 1000);
+}, () => {});
 
 inviteButton.onclick = () => navigator.share
     ? navigator.share({title: S.title, url: location.href}).catch(() => {})

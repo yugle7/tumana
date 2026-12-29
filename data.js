@@ -49,6 +49,7 @@ const translations = {
             "Угадали не все: ведущему и угадавшим по 3 очка. Угадали все или никто: ведущему 0, остальным по 2.",
             "За каждый голос за вашу карту ещё 1 очко."
         ],
+        copy: "Скопировать код",
         invite: "Позвать друзей",
         exit: "Выйти",
         close: "Закрыть",
@@ -129,6 +130,7 @@ const translations = {
             "If some guess right, they and the storyteller get 3 points. If all or none do, the storyteller gets 0 and the others get 2.",
             "Each vote for your card gives you 1 more point."
         ],
+        copy: "Copy the code",
         invite: "Invite friends",
         exit: "Leave",
         close: "Close",

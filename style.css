@@ -268,8 +268,12 @@ nav.row {
 .card.right img { box-shadow: 0 0 0 4px var(--green); }
 .card.wrong img { box-shadow: 0 0 0 4px var(--red); }
 
-#status-line { display: flex; }
-#status-line:has(p:empty) { display: none; }
+/* Текст и кнопка сразу за ним */
+.line { display: flex; }
+.line:has(> :empty) { display: none; }
+
+#head { user-select: text; }
+#copy { margin: -5px 0; }
 
 /* Правила: знак вопроса сразу за статусом, чуть выше строки. Кнопка больше значка, чтобы в неё легко попасть */
 #help {
