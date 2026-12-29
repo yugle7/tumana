@@ -273,7 +273,10 @@ nav.row {
 .line:has(> :empty), .line-end:has(> :empty) { display: none; }
 
 #head { user-select: text; }
-#copy { margin: -5px 0; }
+
+/* До игры здесь код комнаты: он по центру, а кнопка рядом его не сдвигает */
+.line:has(+ #lobby:not([hidden])) { justify-content: center; }
+#copy { margin: -5px -50px -5px 0; }
 
 /* Правила: знак вопроса висит справа над последней буквой статуса. Кнопка больше значка, чтобы в неё легко попасть */
 #help {
@@ -339,7 +342,7 @@ nav.row {
 
 #invite { display: block; margin: 0 auto; }
 #settings { margin-top: 30px; }
-#lobby .row { margin-top: 10px; }
+#settings .row { margin-top: 10px; }
 
 #qr svg {
     width: 180px;

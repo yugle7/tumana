@@ -460,7 +460,7 @@ const setRoom = () => {
 
     lobby.hidden = !inLobby;
     if (inLobby) qrBox.innerHTML = qrHtml(location.href);
-    settings.hidden = me !== getHost(room);
+    settings.hidden = !inLobby || me !== getHost(room);
 
     deal.hidden = inLobby || inEnd;
     setCards();
