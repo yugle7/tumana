@@ -85,7 +85,7 @@ svg {
 .red    { color: var(--red); stroke: var(--red); }
 .fade   { opacity: .5; }
 
-.hidden { display: none !important; }
+[hidden] { display: none !important; }
 
 .row {
     display: flex;

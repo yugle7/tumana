@@ -9,6 +9,7 @@ const URLS = [
     "style.css",
     "data.js",
     "qr.js",
+    "game.js",
     "script.js",
     "sprite.svg",
     "icon.svg",

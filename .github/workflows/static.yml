@@ -34,7 +34,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp -r index.html style.css data.js qr.js script.js sw.js sprite.svg icon.svg manifest.webmanifest icons cards _site/
+          cp -r index.html style.css data.js qr.js game.js script.js sw.js sprite.svg icon.svg manifest.webmanifest icons cards _site/
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4

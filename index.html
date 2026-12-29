@@ -24,7 +24,7 @@
 <body>
 
 <!-- Вход -->
-<article id="main" class="hidden">
+<article id="main" hidden>
     <h1 data-i18n="title"></h1>
     <form id="join-form" autocomplete="off">
         <input id="name" required maxlength="20" spellcheck="false" data-i18n-placeholder="name" data-i18n-aria-label="name"/>
@@ -42,7 +42,7 @@
 </article>
 
 <!-- Комната: сбор игроков, раунды и итоги -->
-<article id="room" class="hidden">
+<article id="room" hidden>
     <nav class="row">
         <span id="round"></span>
         <span id="timer" class="yellow"></span>
@@ -95,7 +95,7 @@
 </article>
 
 <!-- Задачки: готовые расклады, сеть не нужна -->
-<article id="puzzle" class="hidden">
+<article id="puzzle" hidden>
     <nav class="row">
         <button id="puzzle-exit" data-i18n-aria-label="exit">
             <svg><use href="sprite.svg#back"></use></svg>
@@ -114,8 +114,8 @@
 </article>
 
 <!-- Карта крупно и ход ею. Под верхней картой лежит соседняя, её видно, пока верхнюю тянут -->
-<div id="big" class="hidden">
-    <img id="under-image" class="big-image hidden" alt="" draggable="false"/>
+<div id="big" hidden>
+    <img id="under-image" class="big-image" hidden alt="" draggable="false"/>
     <img id="big-image" class="big-image" alt="" draggable="false"/>
 
     <span id="stamp"></span>
@@ -142,7 +142,7 @@
 </div>
 
 <!-- Ассоциация к карте: записать заранее, а ведущему — загадать -->
-<form id="draft" class="hidden" autocomplete="off">
+<form id="draft" hidden autocomplete="off">
     <img id="draft-image" alt=""/>
     <textarea id="clue" rows="1" maxlength="100" data-i18n-placeholder="clue" data-i18n-aria-label="clue"></textarea>
     <textarea id="note" rows="1" maxlength="300" data-i18n-placeholder="note" data-i18n-aria-label="note"></textarea>
@@ -164,7 +164,7 @@
 </div>
 
 <!-- Вопрос -->
-<div id="modal" class="hidden">
+<div id="modal" hidden>
     <div>
         <p id="modal-text"></p>
         <small id="modal-note"></small>
@@ -177,6 +177,7 @@
 
 <script src="data.js"></script>
 <script src="qr.js"></script>
+<script src="game.js"></script>
 <script src="script.js"></script>
 <script>
     if (navigator.serviceWorker) {

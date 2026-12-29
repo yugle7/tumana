@@ -3,7 +3,6 @@ import json
 import os
 import sys
 import threading
-import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import api
@@ -26,7 +25,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         data = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-        body = json.dumps(api.main(data, update, time.time())).encode()
+        body = json.dumps(api.main(data, update)).encode()
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(body)))
