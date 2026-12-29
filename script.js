@@ -15,7 +15,7 @@ const setLanguage = () => {
     document.querySelectorAll('[data-i18n]').forEach(q => q.textContent = S[q.dataset.i18n]);
     document.querySelectorAll('[data-i18n-placeholder]').forEach(q => q.placeholder = S[q.dataset.i18nPlaceholder]);
     document.querySelectorAll('[data-i18n-aria-label]').forEach(q => q.setAttribute('aria-label', S[q.dataset.i18nAriaLabel]));
-    rulesList.innerHTML = S.rules.map(q => `<li>${q}</li>`).join('');
+    document.querySelectorAll('.rules').forEach(q => q.innerHTML = S.rules.map(w => `<li>${w}</li>`).join(''));
 }
 
 // Элементы
@@ -33,10 +33,11 @@ const errorText = $('error');
 const joinButton = joinForm.querySelector('button');
 const createButton = $('create');
 const toPuzzlesButton = $('to-puzzles');
-const rulesList = $('rules');
 
-// Вопрос или правила
+// Правила и вопрос
 
+const tip = $('tip');
+const closeTipButton = $('close-tip');
 const modal = $('modal');
 const modalText = $('modal-text');
 const modalYes = $('modal-yes');
@@ -248,6 +249,7 @@ const toMain = (error = '') => {
     puzzle = null;
     toClose();
     closeDraft();
+    closeTip();
     closeModal();
     showPage(mainPage);
     setWakeLock();
@@ -566,6 +568,7 @@ big.onclick = e => {
 }
 
 document.onkeydown = e => {
+    if (e.key === 'Escape') closeTip();
     if (!draftForm.classList.contains('hidden')) {
         if (e.key === 'Escape') toReject();
         return; // остальные клавиши — текст
@@ -746,11 +749,11 @@ const toExit = () => {
 
 exitButton.onclick = () => state.phase === 'lobby' || state.phase === 'end'
     ? toExit()
-    : showModal(escapeHtml(S.exitQuestion(room)), toExit);
+    : showModal(S.exitQuestion(room), toExit);
 
 const toKick = player => {
     const target = state.players[player].name;
-    showModal(escapeHtml(S.kickQuestion(target)), () => toAct('kick', {player, target}));
+    showModal(S.kickQuestion(target), () => toAct('kick', {player, target}));
 }
 
 soundButton.onclick = () => {
@@ -758,26 +761,27 @@ soundButton.onclick = () => {
     toSignal();
 }
 
-helpButton.onclick = () => showModal(`<ol class="rules">${rulesList.innerHTML}</ol>`);
+// Правила
 
-// Окно: вопрос «Да / Нет» или, если делать нечего, просто текст
+const closeTip = () => tip.classList.remove('open');
 
-let onYes;
+helpButton.onclick = () => tip.classList.add('open');
+closeTipButton.onclick = closeTip;
+tip.onclick = e => e.target === tip && closeTip();
 
-const showModal = (html, action) => {
-    modalText.innerHTML = html;
-    modalYes.textContent = action ? S.yes : S.ok;
-    modalNo.classList.toggle('hidden', !action);
-    onYes = action;
+// Вопрос «Да / Нет»
+
+const showModal = (text, action) => {
+    modalText.textContent = text;
+    modalYes.onclick = () => {
+        closeModal();
+        action();
+    }
     modal.classList.remove('hidden');
 }
 
 const closeModal = () => modal.classList.add('hidden');
 
-modalYes.onclick = () => {
-    closeModal();
-    onYes?.();
-}
 modalNo.onclick = closeModal;
 modal.onclick = e => e.target === modal && closeModal();
 

@@ -38,7 +38,7 @@
     </form>
     <button id="create" class="button" data-i18n="create"></button>
     <button id="to-puzzles" class="link blue center" data-i18n="puzzles"></button>
-    <ol id="rules" class="rules"></ol>
+    <ol class="rules"></ol>
 </article>
 
 <!-- Комната: сбор игроков, раунды и итоги -->
@@ -153,12 +153,20 @@
     </button>
 </form>
 
-<!-- Вопрос или правила -->
+<!-- Правила, выезжают снизу -->
+<div id="tip">
+    <div>
+        <ol class="rules"></ol>
+        <button id="close-tip">OK</button>
+    </div>
+</div>
+
+<!-- Вопрос -->
 <div id="modal" class="hidden">
     <div>
-        <div id="modal-text"></div>
+        <p id="modal-text"></p>
         <div class="row">
-            <button id="modal-yes" class="button"></button>
+            <button id="modal-yes" class="button" data-i18n="yes"></button>
             <button id="modal-no" class="button" data-i18n="no"></button>
         </div>
     </div>
