@@ -122,6 +122,9 @@ let rounds = [];   // раунды из игр с друзьями, они же 
 let mute;
 let answers = [];  // ответы на задачки: угадал или нет, у пропущенных пусто
 
+const load = (name, value) => JSON.parse(localStorage.getItem(name)) || value;
+const save = (name, value) => localStorage.setItem(name, JSON.stringify(value));
+
 // Генераторы HTML
 
 const escapeHtml = text => text.replace(/[&<>"]/g, q => `&#${q.charCodeAt(0)};`);
@@ -163,8 +166,9 @@ const getResult = () => {
 }
 
 // За что очки: «+3 верный ответ, +1 за голоса»
-const getReasons = (player, i) => {
+const getReasons = i => {
     const {players, leader} = state;
+    const player = players[i];
     const {right, voters} = getResult();
     const votes = i === leader ? 0 : players.filter(q => q.vote && q.vote === player.card).length;
     const points = player.gain - votes;
@@ -177,31 +181,30 @@ const getReasons = (player, i) => {
     ].filter(Boolean).join(', ');
 }
 
-const playerHtml = (player, i) => {
-    const {phase, leader, host, me} = state;
-    const playing = phase !== 'lobby' && phase !== 'end';
-    const icon = playing && i === leader && phase !== 'score' ? iconHtml('leader', 'yellow') : player.done ? iconHtml('done', 'green') : '';
+const playerHtml = i => {
+    const {phase, players, leader, host, me} = state;
+    const player = players[i];
+    const leading = i === leader && ['clue', 'play', 'vote'].includes(phase);
+    const icon = leading ? iconHtml('leader', 'yellow') : player.done ? iconHtml('done', 'green') : '';
     return `<li class="row ${player.gone || player.wait ? 'fade' : ''}">
         <span class="${i === me ? 'green' : ''}">${escapeHtml(player.name)}</span>
         ${icon}
         ${me === host && i !== me && !player.gone ? `<button onclick="toKick(${i})" aria-label="${S.kick}">${iconHtml('close', '')}</button>` : ''}
         ${player.gain ? `<span class="green">+${player.gain}</span>` : ''}
         ${phase === 'lobby' ? '' : `<b>${player.score}</b>`}
-        ${phase === 'score' ? `<small>${getReasons(player, i)}</small>` : ''}
+        ${phase === 'score' ? `<small>${getReasons(i)}</small>` : ''}
     </li>`;
 }
 
 // Связь с сервером
 
 // JSON уходит обычным текстом: так браузер не шлёт предварительный запрос OPTIONS
-const send = (action, data) =>
-    fetch(API_URL, {method: 'POST', body: JSON.stringify({action, room, key, name: nameInput.value, ...data})})
-        .then(res => res.ok ? res.json() : null)
-        .catch(() => null)
-        .then(res => {
-            setOffline(!res);
-            return res;
-        });
+const send = async (action, data) => {
+    const body = JSON.stringify({action, room, key, name: nameInput.value, ...data});
+    const res = await fetch(API_URL, {method: 'POST', body}).then(q => q.ok ? q.json() : null).catch(() => null);
+    setOffline(!res);
+    return res;
+}
 
 const setOffline = value => {
     if (offline === value) return;
@@ -259,19 +262,20 @@ const setState = res => {
     const wasMyTurn = isMyTurn();
     const changed = state?.phase !== res.phase || state.round !== res.round;
     const played = state?.card !== res.card;
-    if (changed || res.paused) toClose();
-    if (changed) scrollTo(0, 0);
     state = res;
+    room = res.id;
+    puzzle = null;
+    history.replaceState(null, '', '#' + room);
+
     if (changed || played) tab = state.table.length || state.card ? 'table' : 'hand';
+    if (changed || state.paused) toClose();
     if (changed) {
+        scrollTo(0, 0);
         // Записанное сохранено, а время идёт
         if (isMyTurn() && state.phase !== 'clue' || state.phase === 'end') closeDraft();
+        if (state.phase === 'score') saveRound();
     }
     if (isMyTurn() && (changed || !wasMyTurn)) toSignal();
-    if (changed && res.phase === 'score') saveRound();
-    room = res.id;
-    history.replaceState(null, '', '#' + room);
-    puzzle = null;
     showPage(roomPage);
     setRoom();
     setTimer();
@@ -341,7 +345,7 @@ const saveRound = () => {
 
     const cards = [card, ...table.filter(q => q !== card)];
     rounds.push({cards, clue, note: note || S.savedNote(players[leader].name, right, voters)});
-    localStorage.setItem('rounds', JSON.stringify(rounds));
+    save('rounds', rounds);
 }
 
 const setTimer = () => {
@@ -355,9 +359,9 @@ const getStatus = () => {
     const name = players[leader]?.name;
     if (phase === 'lobby') {
         const need = state.min - players.length;
-        return need > 0 ? S.needPlayers(need) : me !== state.host ? S.waitStart(players[state.host].name) : '';
+        return need > 0 ? S.needPlayers(need) : me !== state.host ? S.waitStart(players[state.host].name) : S.canStart;
     }
-    if (state.paused) return S.paused(state.min - players.filter(q => !q.gone).length, room);
+    if (state.paused) return S.paused(state.min - players.filter(q => !q.gone).length);
     if (players[me].wait) return S.late;
     if (phase === 'score') {
         const {right, voters} = getResult();
@@ -370,20 +374,32 @@ const getStatus = () => {
     return phase === 'play' ? S.yourPlay : S.yourVote(name);
 }
 
-// Под статусом: что делать ведущему, а в итогах раунда — его объяснение
+// Под статусом: что делать ведущему или как вернуться после паузы, а в итогах раунда — объяснение ведущего
 const getHint = () => {
     const {phase, paused, players, leader, me, note} = state;
+    if (paused) return S.toReturn(room);
     if (phase === 'score') return note && `${players[leader].name}: ${note}`;
-    if (me !== leader || paused || phase === 'lobby' || phase === 'end') return '';
+    if (me !== leader || phase === 'lobby' || phase === 'end') return '';
     return phase === 'clue' ? S.yourClue : S.wait;
 }
 
-// Пока карты подкладывают, на столе видна только своя, а в руке её уже нет
+// Кнопка внизу. Пусто — нажимать нечего
+const getNextText = () => {
+    const {phase, paused, players, me, host, min} = state;
+    if (phase === 'lobby') return me === host && players.length >= min ? S.start : '';
+    if (phase === 'end') return S.again;
+    if (paused) return S.finish;
+    return phase === 'score' && !players[me].done ? S.ready : '';
+}
+
+// Сервер держит подложенную карту в руке до голосования, а игрок видит её уже на столе
+const getHand = () => state.hand.filter(q => q !== state.card);
+
+// Пока карты подкладывают, на столе видна только своя
 const getCards = () => {
     if (puzzle) return puzzle.cards;
-    const {phase, hand, table, card} = state;
-    if (tab === 'hand') return hand.filter(q => q !== card);
-    return phase === 'play' && card ? [card] : table;
+    if (tab === 'hand') return getHand();
+    return state.phase === 'play' && state.card ? [state.card] : state.table;
 }
 
 // Чужие карты лежат рубашкой вверх
@@ -408,59 +424,55 @@ const setRoom = () => {
     });
 
     deal.classList.toggle('hidden', inLobby || inEnd);
+    setCards();
+
+    const order = [...players.keys()];
+    if (inEnd) order.sort((a, b) => players[b].score - players[a].score);
+    playersList.className = inEnd ? 'places' : '';
+    playersList.innerHTML = order.map(playerHtml).join('');
+
+    nextButton.classList.toggle('red', state.paused);
+    nextButton.textContent = getNextText();
+}
+
+const setCards = () => {
     tabButtons.forEach(q => q.classList.toggle('selected', q.id === tab));
     cardsGrid.innerHTML = [
         ...getCards().map(tab === 'table' ? tableCardHtml : handCardHtml),
         ...getBacks().map(() => '<div class="back"></div>')
     ].join('') || `<small>${S.noCards}</small>`;
-    giveButton.classList.toggle('hidden', !state.hand.includes(bigCard) || bigCard === state.card);
+
+    // И кнопка под ассоциацией: пока её пишут, карта могла уйти на стол
+    giveButton.classList.toggle('hidden', !getHand().includes(bigCard));
     giveButton.textContent = bigCard === state.plan ? S.toUnplan : S.toClue;
     giveButton.formNoValidate = bigCard === state.plan;
-
-    const rows = players.map((q, i) => [q, i]);
-    if (inEnd) rows.sort(([a], [b]) => b.score - a.score);
-    playersList.className = inEnd ? 'places' : '';
-    playersList.innerHTML = rows.map(q => playerHtml(...q)).join('');
-
-    nextButton.textContent = inLobby ? S.start : inEnd ? S.again : state.paused ? S.finish : S.ready;
-    nextButton.classList.toggle('hidden', !(
-        inLobby && me === state.host && players.length >= state.min || inEnd || state.paused || phase === 'score' && !players[me].done
-    ));
 }
 
 tabButtons.forEach(q => q.onclick = () => {
     tab = q.id;
-    setRoom();
+    setCards();
 });
 
 // Карта крупно
 
-const canChoose = card => {
-    const {phase, me, leader, players, hand, table} = state;
-    if (state.paused || players[me].wait) return false;
-    if (phase === 'clue') return me === leader && hand.includes(card);
-    if (phase === 'play') return me !== leader && hand.includes(card) && card !== state.card;
-    return phase === 'vote' && me !== leader && table.includes(card) && card !== state.card;
-}
-
 // Что можно сделать картой — надпись на ней. Пусто — карту можно только рассмотреть
 const getMove = card => {
     if (puzzle) return puzzle.chosen ? '' : S.solve;
-    return canChoose(card) ? {clue: S.toClue, play: S.toPlay, vote: S.toVote}[state.phase] : '';
+    const {phase, paused, players, me, leader, table} = state;
+    const inHand = getHand().includes(card);
+    if (paused || players[me].wait) return '';
+    if (phase === 'clue' && me === leader && inHand) return S.toClue;
+    if (phase === 'play' && me !== leader && inHand) return S.toPlay;
+    if (phase === 'vote' && me !== leader && table.includes(card) && card !== state.card) return S.toVote;
+    return '';
 }
 
 // Ведущий может поправить объяснение к своей карте, пока остальные думают
 const canExplain = card => !puzzle && state.me === state.leader && card === state.card;
 
-// Почему карту на столе нельзя выбрать
-const getNoMove = card => {
-    if (puzzle || tab === 'hand' || state.phase === 'score' || canExplain(card)) return '';
-    if (card === state.card) return S.ownCard;
-    return state.me === state.leader ? S.othersVote : '';
-}
-
 const toOpen = card => {
     const move = getMove(card);
+    const canWrite = !puzzle && (tab === 'hand' || canExplain(card));
     bigCard = card;
     bigImage.src = cardUrl(card);
     setDrag(0, 0);
@@ -468,8 +480,9 @@ const toOpen = card => {
     chooseButton.title = move;
     // Ведущий загадывает там же, где записывают ассоциацию, поэтому ему хватает карандаша
     chooseButton.classList.toggle('hidden', !move || state?.phase === 'clue');
-    toDraftButton.classList.toggle('hidden', !!puzzle || tab === 'table' && !canExplain(card));
-    noMoveText.textContent = getNoMove(card);
+    toDraftButton.classList.toggle('hidden', !canWrite);
+    // Ведущий не угадывает: на чужих картах вместо кнопки надпись
+    noMoveText.textContent = !canWrite && state?.phase === 'vote' && state.me === state.leader ? S.othersVote : '';
     big.classList.remove('hidden');
 }
 
@@ -587,7 +600,7 @@ const toDraft = () => {
     noteInput.value = note;
     draftForm.classList.remove('hidden');
     setHeights();
-    setRoom();
+    setCards();
 }
 
 const closeDraft = () => draftForm.classList.add('hidden');
@@ -600,7 +613,7 @@ const setHeights = () => [clueInput, noteInput].forEach(q => {
 
 const saveDraft = draft => {
     drafts[bigCard] = draft;
-    localStorage.setItem('drafts', JSON.stringify(drafts));
+    save('drafts', drafts);
 }
 
 draftForm.oninput = () => {
@@ -613,18 +626,18 @@ toDraftButton.onclick = toDraft;
 const toReject = () => {
     saveDraft(oldDraft);
     closeDraft();
-    setRoom();
+    setCards();
 }
 
 rejectButton.onclick = toReject;
 
 // Не ведущий загадывает заранее: сервер придержит карту до его очереди
-const toGive = clue => toAct('clue', {card: bigCard, ...drafts[bigCard], ...clue});
+const toGive = draft => toAct('clue', {card: bigCard, ...draft});
 
 saveButton.onclick = () => {
     closeDraft();
-    setRoom();
-    if (bigCard === state.plan) toGive();
+    setCards();
+    if (bigCard === state.plan) toGive(drafts[bigCard]);
     if (canExplain(bigCard)) toAct('note', drafts[bigCard]);
 }
 
@@ -632,7 +645,7 @@ draftForm.onsubmit = e => {
     e.preventDefault();
     closeDraft();
     toClose();
-    toGive(bigCard === state.plan && {clue: ''});
+    toGive(bigCard === state.plan ? {} : drafts[bigCard]); // без ассоциации — передумал
 }
 
 // Задачки
@@ -661,13 +674,8 @@ const shuffle = cards => cards.map(q => [Math.random(), q]).sort(([a], [b]) => a
 const toSolve = card => {
     puzzle.chosen = card;
     answers[puzzle.index] = card === puzzle.right;
-    saveAnswers(answers);
+    save('answers', answers);
     setPuzzle();
-}
-
-const saveAnswers = res => {
-    answers = res;
-    localStorage.setItem('answers', JSON.stringify(answers));
 }
 
 const setPuzzle = () => {
@@ -686,7 +694,8 @@ toPuzzlesButton.onclick = () => toPuzzle(0);
 
 puzzleSkipButton.onclick = puzzleRestartButton.onclick = () => {
     if (puzzle.clue) return toPuzzle(puzzle.index + 1);
-    saveAnswers([]);
+    answers = [];
+    save('answers', answers);
     toPuzzle(0);
 }
 
@@ -774,14 +783,12 @@ window.onhashchange = () => location.reload();
     nameInput.value = localStorage.getItem('name') || '';
     if (localStorage.getItem('deck') !== String(DECK)) {
         localStorage.setItem('deck', DECK);
-        localStorage.removeItem('rounds');
-        localStorage.removeItem('answers');
-        localStorage.removeItem('drafts');
+        ['rounds', 'answers', 'drafts'].forEach(q => localStorage.removeItem(q));
     }
     setMute(!!localStorage.getItem('mute'));
-    rounds = JSON.parse(localStorage.getItem('rounds')) || [];
-    answers = JSON.parse(localStorage.getItem('answers')) || [];
-    drafts = JSON.parse(localStorage.getItem('drafts')) || {};
+    rounds = load('rounds', []);
+    answers = load('answers', []);
+    drafts = load('drafts', {});
 
     room = location.hash.slice(1);
     // По ссылке друга комната откроется, только если игрок уже в ней, иначе — вход с готовым кодом

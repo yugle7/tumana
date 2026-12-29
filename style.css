@@ -59,7 +59,7 @@ h1 {
     overflow-wrap: anywhere;
 }
 
-h1:empty, p:empty, small:empty, .cards:empty { display: none; }
+h1:empty, p:empty, small:empty, .cards:empty, #no-move:empty, #next:empty { display: none; }
 
 small { font-size: 14px; color: gray; }
 
@@ -162,6 +162,9 @@ input:disabled, textarea:disabled {
     border-radius: 15px;
 }
 
+/* Закончить игру: без рамки */
+.button.red { border-color: transparent; }
+
 .main { background: var(--accent); color: var(--bg); }
 
 .link { padding: 10px 0; text-align: left; }
@@ -230,13 +233,15 @@ nav.row {
     overflow-wrap: anywhere;
 }
 
-.card img {
+.card img, .back {
     width: 100%;
     aspect-ratio: 2 / 3;
     object-fit: cover;
-    background: var(--head);
+    background: var(--head) center / 40% no-repeat;
     border-radius: 12px;
 }
+
+.back { background-image: url("icon.svg"); }
 
 /* Записанная ассоциация под картой: не больше двух строк */
 .draft {
@@ -258,16 +263,19 @@ nav.row {
     border-radius: 50%;
 }
 
-.back {
-    aspect-ratio: 2 / 3;
-    background: var(--head) url("icon.svg") center / 40% no-repeat;
-    border-radius: 12px;
-}
-
 .card.own { opacity: .4; }
 .card.chosen img { box-shadow: 0 0 0 4px var(--accent); }
 .card.right img { box-shadow: 0 0 0 4px var(--green); }
 .card.wrong img { box-shadow: 0 0 0 4px var(--red); }
+
+#status-line { display: flex; }
+#status-line:has(p:empty) { display: none; }
+
+/* Правила: знак вопроса сразу за статусом, чуть выше строки. Кнопка больше значка, чтобы в неё легко попасть */
+#help {
+    align-self: start;
+    margin: -18px -10px -13px;
+}
 
 #hint { margin-top: -15px; }
 #timer { margin-right: 30px; }
@@ -302,11 +310,25 @@ nav.row {
     color: var(--green);
 }
 
+/* Поверх страницы */
+
+#big, #draft, #modal {
+    position: fixed;
+    inset: 0;
+}
+
+/* Белые значки на тёмных кругах */
+#big button, #reject {
+    background: #0006;
+    border-radius: 50%;
+    line-height: 0;
+}
+
+:is(#big, #reject) svg { stroke: white; }
+
 /* Карта крупно: видна целиком, вокруг серый фон */
 
 #big {
-    position: fixed;
-    inset: 0;
     overflow: hidden;
     background: var(--head);
     touch-action: pinch-zoom;
@@ -328,14 +350,6 @@ nav.row {
     left: 10px;
 }
 
-#big button {
-    background: #0006;
-    border-radius: 50%;
-    line-height: 0;
-}
-
-#big svg { stroke: white; }
-
 #action {
     position: absolute;
     inset: auto 20px calc(20px + env(safe-area-inset-bottom));
@@ -348,8 +362,6 @@ nav.row {
 
 #big :is(#to-draft, #choose) { background: var(--accent); }
 :is(#to-draft, #choose) svg { width: 64px; height: 64px; padding: 16px; }
-
-#no-move:empty { display: none; }
 
 #no-move {
     padding: 5px 10px;
@@ -379,8 +391,6 @@ nav.row {
 /* Ассоциация к карте: сама карта занимает весь верх, а если места мало, обрезается */
 
 #draft {
-    position: fixed;
-    inset: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -410,15 +420,9 @@ nav.row {
     position: fixed;
     top: 10px;
     right: 10px;
-    background: #0006;
-    border-radius: 50%;
 }
 
-#reject svg { stroke: white; }
-
 #modal {
-    position: fixed;
-    inset: 0;
     display: flex;
     align-items: center;
     justify-content: center;

@@ -49,16 +49,18 @@
         <button id="sound" data-i18n-aria-label="sound">
             <svg><use href="sprite.svg#sound"></use></svg>
         </button>
-        <button id="help" data-i18n-aria-label="help">
-            <svg><use href="sprite.svg#help"></use></svg>
-        </button>
         <button id="exit" data-i18n-aria-label="exit">
             <svg><use href="sprite.svg#exit"></use></svg>
         </button>
     </nav>
 
     <h1 id="head"></h1>
-    <p id="status"></p>
+    <div id="status-line">
+        <p id="status"></p>
+        <button id="help" data-i18n-aria-label="help">
+            <svg class="blue"><use href="sprite.svg#help"></use></svg>
+        </button>
+    </div>
     <small id="hint"></small>
 
     <section id="lobby">
