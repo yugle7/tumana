@@ -196,9 +196,15 @@ const getReasons = player => {
 // Создатель комнаты может удалить любого, кроме себя: нажать на него
 const onKick = player => me === getHost(room) && player !== me && !player.gone ? `onclick="toKick(${room.players.indexOf(player)})"` : '';
 
+// Место карточки игрока в players.jpg: там 12 картинок, 3 в ряд
+function getFace(player) {
+    const i = (+room.id + +player.seat) % 12;
+    return `${i % 3 * 50}% ${Math.floor(i / 3) * 100 / 3}%`;
+}
+
 // До игры каждый игрок — карта на столе, а свободное место лежит рубашкой вверх. isNew — карта переворачивается
 const seatHtml = (player, isNew) => player ? `<li ${onKick(player)}>
-        <img class="${isNew ? 'new' : ''}" src="players/${(+room.id + +player.seat) % FACES + 1}.svg" alt=""/>
+        <div class="face ${isNew ? 'new' : ''}" style="background-position: ${getFace(player)}"></div>
         ${nameHtml(player)}
     </li>` : '<li><div class="back"></div><span>?</span></li>';
 
@@ -467,7 +473,7 @@ const setRoom = () => {
 
 const setPlayers = () => {
     const {phase, players} = room;
-    const seated = playersList.querySelectorAll('img').length; // чьи карты уже открыты
+    const seated = playersList.querySelectorAll('.face').length; // чьи карты уже открыты
     const seats = Math.min(getCapacity(room), Math.max(MIN_PLAYERS, players.length + 1));
     const places = phase === 'end' ? [...players].sort((a, b) => b.score - a.score) : players;
     playersList.className = phase;

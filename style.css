@@ -243,15 +243,17 @@ nav.row {
     overflow-wrap: anywhere;
 }
 
-:is(.card, .lobby) img, .back {
+.card img, .back, .face {
     width: 100%;
     aspect-ratio: 2 / 3;
     object-fit: cover;
-    background: var(--head) center / 40% no-repeat;
+    background: var(--head);
     border-radius: 12px;
 }
 
-.back { background-image: url("icon.svg"); }
+.back { background: #2f7f6b url("back.svg") center / cover; }
+.lobby :is(.back, .face) { aspect-ratio: 8 / 9; }
+.face { background: url("players.jpg") 0 0 / 300% 400%; }
 
 /* Карты лежат чуть вразнобой, но друг друга не касаются, даже в рамке */
 .card, .cards > .back, .lobby li { --tilt: 1deg; rotate: var(--tilt); }
@@ -299,7 +301,6 @@ nav.row {
 /* До игры — карты на столе */
 .lobby li { text-align: center; }
 .lobby li:has(.back) { animation: sway 3s ease-in-out infinite alternate; }
-.lobby img { display: block; }
 .lobby span { color: gray; }
 .lobby .new { animation: flip .6s; }
 

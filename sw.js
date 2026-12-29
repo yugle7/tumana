@@ -1,4 +1,4 @@
-importScripts("data.js"); // отсюда puzzles, FACES и DECK
+importScripts("data.js"); // отсюда puzzles и DECK
 
 const APP_PREFIX = "tumana_";
 const VERSION = "1.0.0";
@@ -13,8 +13,9 @@ const URLS = [
     "script.js",
     "sprite.svg",
     "icon.svg",
+    "back.svg",
+    "players.jpg",
     "manifest.webmanifest",
-    ...[...Array(FACES)].map((_, i) => `players/${i + 1}.svg`),
     ...new Set(puzzles.flatMap(q => q.cards.map(card => `cards/${card}.jpg`)))
 ];
 
@@ -46,7 +47,7 @@ self.addEventListener("fetch", e => {
             return response;
         }).catch(() => saved || Response.error());
 
-        if (!saved || !/\/(cards|players)\//.test(e.request.url)) return fresh;
+        if (!saved || !e.request.url.endsWith(".jpg")) return fresh;
         e.waitUntil(fresh);
         return saved;
     })());
