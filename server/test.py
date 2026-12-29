@@ -94,8 +94,15 @@ class Test(unittest.TestCase):
         for k in self.others:
             self.call(k, 'vote', card=self.secret)
         self.assertEqual({self.call(k)['note'] for k in 'abcd'}, {'потому что'})
+        self.call(self.others[0], 'note', note='не ведущий')
+        self.assertEqual(self.room['note'], 'потому что')
+        self.call(self.leader, 'note', note=' поправил ')
+        self.assertEqual({self.call(k)['note'] for k in 'abcd'}, {'поправил'})
         self.now += game.SCORE_TIME
         self.assertEqual((self.call('a')['phase'], self.room['note']), ('clue', ''))
+        for k in 'abcd':
+            self.call(k, 'note', note='ещё не загадал')
+        self.assertEqual(self.room['note'], '')
 
     def test_wrong_moves(self):
         self.begin()

@@ -210,6 +210,8 @@ def act(room, i, action, data, now):
         player['plan'] = {'card': card, 'clue': clue[:100], 'note': note[:300]} if clue else None
         if room['paused'] is None:
             check_done(room, now)
+    elif action == 'note' and i == room['leader'] and player['card'] is not None:
+        room['note'] = str(data.get('note', '')).strip()[:300]  # ведущий поправил объяснение, пока остальные думают
     elif room['paused'] is not None:
         if action == 'finish':
             finish(room)

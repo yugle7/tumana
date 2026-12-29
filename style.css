@@ -135,7 +135,7 @@ input[type="number"] {
 
 input::-webkit-inner-spin-button { appearance: none; }
 
-input:disabled {
+input:disabled, textarea:disabled {
     background: none;
     border-color: transparent;
     opacity: 1;
@@ -348,6 +348,17 @@ nav.row {
 
 #big :is(#to-draft, #choose) { background: var(--accent); }
 :is(#to-draft, #choose) svg { width: 64px; height: 64px; padding: 16px; }
+
+#no-move:empty { display: none; }
+
+#no-move {
+    padding: 5px 10px;
+    font-size: 14px;
+    white-space: nowrap;
+    color: white;
+    background: #0006;
+    border-radius: 20px;
+}
 
 /* Подпись хода, пока карту тянут вверх */
 #stamp {

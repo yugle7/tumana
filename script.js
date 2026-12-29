@@ -86,6 +86,7 @@ const bigImage = $('big-image');
 const underImage = $('under-image');
 const stamp = $('stamp');
 const toDraftButton = $('to-draft');
+const noMoveText = $('no-move');
 const chooseButton = $('choose');
 
 // 5. Ассоциация к карте
@@ -448,6 +449,16 @@ const getMove = card => {
     return canChoose(card) ? {clue: S.toClue, play: S.toPlay, vote: S.toVote}[state.phase] : '';
 }
 
+// Ведущий может поправить объяснение к своей карте, пока остальные думают
+const canExplain = card => !puzzle && state.me === state.leader && card === state.card;
+
+// Почему карту на столе нельзя выбрать
+const getNoMove = card => {
+    if (puzzle || tab === 'hand' || state.phase === 'score' || canExplain(card)) return '';
+    if (card === state.card) return S.ownCard;
+    return state.me === state.leader ? S.othersVote : '';
+}
+
 const toOpen = card => {
     const move = getMove(card);
     bigCard = card;
@@ -457,7 +468,8 @@ const toOpen = card => {
     chooseButton.title = move;
     // Ведущий загадывает там же, где записывают ассоциацию, поэтому ему хватает карандаша
     chooseButton.classList.toggle('hidden', !move || state?.phase === 'clue');
-    toDraftButton.classList.toggle('hidden', !!puzzle);
+    toDraftButton.classList.toggle('hidden', !!puzzle || tab === 'table' && !canExplain(card));
+    noMoveText.textContent = getNoMove(card);
     big.classList.remove('hidden');
 }
 
@@ -571,6 +583,7 @@ const toDraft = () => {
     const {clue = '', note = ''} = oldDraft || {};
     draftImage.src = cardUrl(bigCard);
     clueInput.value = clue;
+    clueInput.disabled = canExplain(bigCard); // её уже видят все
     noteInput.value = note;
     draftForm.classList.remove('hidden');
     setHeights();
@@ -612,6 +625,7 @@ saveButton.onclick = () => {
     closeDraft();
     setRoom();
     if (bigCard === state.plan) toGive();
+    if (canExplain(bigCard)) toAct('note', drafts[bigCard]);
 }
 
 draftForm.onsubmit = e => {
