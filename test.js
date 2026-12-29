@@ -268,6 +268,9 @@ test('создатель убирает игрока', () => {
     equal(room.phase, 'lobby');
     call('a', 'kick', {target: 'b'});
     equal([room.players.length, getHost(room).key], [1, 'a']);
+    equal([...'cd'].map(q => enter(q).seat), [1, 2]);
+    call('a', 'kick', {target: 'c'});
+    equal([get('d').seat, enter('e').seat], [2, 1]); // остальные остаются на своих местах
     begin();
     call('a', 'kick', {target: 'b'});
     ok(get('b').gone);

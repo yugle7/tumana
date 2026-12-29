@@ -141,9 +141,16 @@ let puzzle = null;                 // открытая задачка: {index, c
 
 // Генераторы HTML
 
+// Одинаково хорошо видны на светлом и на тёмном
+const COLORS = ['#d65c27', '#7378de', '#d1568b', '#2a8abd', '#a77a0a', '#a469ca', '#d75a4c', '#9e7c5a', '#658697', '#83871d'];
+
 const escapeHtml = text => text.replace(/[&<>"]/g, q => `&#${q.charCodeAt(0)};`);
 const iconHtml = (id, color) => `<svg class="${color}"><use href="sprite.svg#${id}"></use></svg>`;
 const cardUrl = card => `cards/${card}.jpg`;
+// Цвет игрока у всех одинаковый, только сам себе каждый зелёный
+const getColor = player => player === me ? 'var(--green)' : COLORS[player.seat];
+const nameHtml = player => `<span style="color: ${getColor(player)}">${escapeHtml(player.name)}</span>`;
+const crownHtml = iconHtml('leader', 'crown');
 const setIcon = (button, id) => button.querySelector('use').setAttribute('href', `sprite.svg#${id}`);
 
 const cardHtml = (card, mark, names = '') =>
@@ -163,9 +170,9 @@ const tableCardHtml = card => {
     if (phase !== 'score') return cardHtml(card, mark);
 
     const owner = players.find(q => q.card === card);
-    const voters = players.filter(q => q.vote === card).map(q => escapeHtml(q.name));
+    const voters = players.filter(q => q.vote === card).map(nameHtml);
     return cardHtml(card, mark, `
-        <span class="${owner === leader ? 'yellow' : ''}">${escapeHtml(owner.name)}</span>
+        <span>${nameHtml(owner)}${owner === leader ? crownHtml : ''}</span>
         <small>${voters.join(', ')}</small>
     `);
 }
@@ -186,18 +193,30 @@ const getReasons = player => {
     ].filter(Boolean).join(', ');
 }
 
+// Создатель комнаты может удалить любого, кроме себя: нажать на него
+const onKick = player => me === getHost(room) && player !== me && !player.gone ? `onclick="toKick(${room.players.indexOf(player)})"` : '';
+
+// До игры каждый игрок — карта на столе, а свободное место лежит рубашкой вверх. isNew — карта переворачивается
+const seatHtml = (player, isNew) => player ? `<li ${onKick(player)}>
+        <img class="${isNew ? 'new' : ''}" src="${cardUrl((+room.id + +player.seat) % room.cards + 1)}" alt=""/>
+        ${nameHtml(player)}
+    </li>` : '<li><div class="back"></div><span>?</span></li>';
+
+// В игре линия под строкой — дорожка до победы, новые очки на ней ярче. Кого ждём, тот бледный.
+// Корона у ведущего, а в конце игры у победителя
 const playerHtml = player => {
-    const {phase, players} = room;
+    const {phase, players, limit} = room;
     const inScore = phase === 'score';
-    const leading = player === leader && ['clue', 'play', 'vote'].includes(phase);
-    const icon = leading ? iconHtml('leader', 'yellow') : isDone(room, player) ? iconHtml('done', 'green') : '';
-    const canKick = me === getHost(room) && player !== me && !player.gone;
-    return `<li class="row ${player.gone || player.wait ? 'fade' : ''}">
-        <span class="${player === me ? 'green' : ''}">${escapeHtml(player.name)}</span>
-        ${icon}
-        ${canKick ? `<button onclick="toKick(${players.indexOf(player)})" aria-label="${S.kick}">${iconHtml('close', '')}</button>` : ''}
-        ${inScore && player.gain ? `<span class="green">+${+player.gain}</span>` : ''}
-        ${phase === 'lobby' ? '' : `<b>${+player.score}</b>`}
+    const best = Math.max(1, ...players.map(q => +q.score));
+    const crowned = phase === 'end' ? +player.score === best : player === leader;
+    const waited = getAwaited(room).includes(player) && !isDone(room, player);
+    const getPart = score => `${Math.min(100, score / limit * 100)}%`;
+    return `<li class="${player.gone || player.wait ? 'fade' : ''} ${waited ? 'waited' : ''}" ${onKick(player)}
+        style="--own: ${getColor(player)}; --part: ${getPart(player.score)}; --old: ${getPart(player.score - (inScore && player.gain))}">
+        ${nameHtml(player)}
+        ${crowned ? crownHtml : ''}
+        ${inScore && player.gain ? `<i>+${+player.gain}</i>` : ''}
+        <b>${+player.score}</b>
         ${inScore ? `<small>${getReasons(player)}</small>` : ''}
     </li>`;
 }
@@ -306,12 +325,7 @@ const toRoom = next => {
     setWakeLock();
 }
 
-const isMyTurn = () => {
-    if (!room || room.paused) return false;
-    const {phase} = room;
-    if (phase === 'clue') return me === leader;
-    return ['play', 'vote'].includes(phase) && me !== leader && !me.wait && !isDone(room, me);
-}
+const isMyTurn = () => room && !room.paused && room.phase !== 'score' && getAwaited(room).includes(me) && !isDone(room, me);
 
 // Ваш ход: вибрация и два коротких тона
 
@@ -427,7 +441,7 @@ const getCards = () => {
 const getBacks = () => tab === 'table' && room.phase === 'play' ? room.players.filter(q => q.card && q !== me) : [];
 
 const setRoom = () => {
-    const {id, phase, players, round, clue, paused} = room;
+    const {id, phase, round, clue, paused} = room;
     const inLobby = phase === 'lobby';
     const inEnd = phase === 'end';
 
@@ -446,12 +460,20 @@ const setRoom = () => {
     setCards();
     setGive();
 
-    const places = inEnd ? [...players].sort((a, b) => b.score - a.score) : players;
-    playersList.className = inEnd ? 'places' : '';
-    playersList.innerHTML = places.map(playerHtml).join('');
-
-    nextButton.classList.toggle('red', !!paused);
+    setPlayers();
+    nextButton.className = paused ? 'button red' : 'button main';
     nextButton.textContent = getNextText();
+}
+
+const setPlayers = () => {
+    const {phase, players} = room;
+    const seated = playersList.querySelectorAll('img').length; // чьи карты уже открыты
+    const seats = Math.min(getCapacity(room), Math.max(MIN_PLAYERS, players.length + 1));
+    const places = phase === 'end' ? [...players].sort((a, b) => b.score - a.score) : players;
+    playersList.className = phase;
+    playersList.innerHTML = (phase === 'lobby'
+        ? [...Array(seats)].map((_, i) => seatHtml(players[i], i >= seated))
+        : places.map(playerHtml)).join('');
 }
 
 // Комнату присылают чужие телефоны: числа из неё приводятся к числам, чтобы в разметку не попало другое
@@ -792,8 +814,8 @@ exitButton.onclick = () => ['lobby', 'end'].includes(room.phase)
     : showModal(S.exitQuestion, toExit, S.exitNote(room.id));
 
 const toKick = i => {
-    const {name, key: target} = room.players[i];
-    showModal(S.kickQuestion(name), () => toAct('kick', {target}));
+    const player = room.players[i];
+    showModal(S.kickQuestion, () => toAct('kick', {target: player.key}), player.name, getColor(player));
 }
 
 soundButton.onclick = () => {
@@ -809,11 +831,13 @@ helpButton.onclick = () => tip.classList.add('open');
 closeTipButton.onclick = closeTip;
 tip.onclick = e => e.target === tip && closeTip();
 
-// Вопрос «Да / Нет»
+// Вопрос «Да / Нет». Под ним серое пояснение или имя игрока его цветом
 
-const showModal = (text, action, note = '') => {
+const showModal = (text, action, note, color = '') => {
     modalText.textContent = text;
     modalNote.textContent = note;
+    modalNote.className = color && 'name';
+    modalNote.style.color = color;
     modalYes.onclick = () => {
         closeModal();
         action();

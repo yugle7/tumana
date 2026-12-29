@@ -27,6 +27,10 @@ const getGuessers = room => getPlaying(room).filter(q => q !== getLeader(room));
 const getCapacity = ({cards, size}) => Math.min(MAX_PLAYERS, Math.floor(cards / (size + 1))); // у каждого рука и карта на столе
 // Сделал ли игрок то, чего от него ждут
 const isDone = ({phase}, player) => !!player[MOVES[phase]];
+// Кто ходит в этой фазе, сделав ход или ещё нет
+const getAwaited = room => ({
+    clue: [getLeader(room)], play: getGuessers(room), vote: getGuessers(room), score: getActive(room)
+})[room.phase] || [];
 
 // Итог раунда: кто голосовал, кто из них угадал и много ли таких
 const getResult = room => {
@@ -42,12 +46,15 @@ const countVotes = (room, player) =>
 
 // Вход и выход
 
+// Свободное место за столом. По нему у игрока свой цвет, а до начала игры и своя карта
+const getSeat = ({players}) => [...Array(MAX_PLAYERS).keys()].find(i => !players.some(q => q.seat === i));
+
 // Вышедший возвращается на своё место, опоздавший получает карты со следующего раунда
 const join = (room, key, name, now) => {
     const player = getPlayer(room, key);
     if (player) Object.assign(player, {name, gone: false});
     else if (room.players.length < getCapacity(room)) room.players.push({
-        key, name, gone: false, wait: !['lobby', 'end'].includes(room.phase), score: 0, gain: 0,
+        key, name, seat: getSeat(room), gone: false, wait: !['lobby', 'end'].includes(room.phase), score: 0, gain: 0,
         hand: [], card: null, vote: null, plan: null, ready: false
     });
     regroup(room, now);
@@ -158,7 +165,7 @@ const tick = (room, now) => {
     if (!deadline) return;
 
     const late = now >= deadline;
-    const awaited = phase === 'score' ? getActive(room) : getGuessers(room);
+    const awaited = getAwaited(room);
     const done = awaited.filter(q => isDone(room, q)).length;
 
     if (phase === 'clue') getLeader(room).plan ? startPlay(room, now) : late && nextRound(room, now);

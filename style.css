@@ -79,7 +79,6 @@ svg {
 
 /* Цвета */
 
-.green  { color: var(--green); stroke: var(--green); }
 .blue   { color: var(--blue); stroke: var(--blue); }
 .yellow { color: var(--yellow); stroke: var(--yellow); }
 .red    { color: var(--red); stroke: var(--red); }
@@ -227,7 +226,7 @@ nav.row {
 
 .cards > small { grid-column: 1 / -1; }
 
-.cards {
+.cards, .lobby {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 10px;
@@ -244,7 +243,7 @@ nav.row {
     overflow-wrap: anywhere;
 }
 
-.card img, .back {
+:is(.card, .lobby) img, .back {
     width: 100%;
     aspect-ratio: 2 / 3;
     object-fit: cover;
@@ -253,6 +252,14 @@ nav.row {
 }
 
 .back { background-image: url("icon.svg"); }
+
+/* Карты лежат чуть вразнобой */
+.card, .cards > .back, .lobby li { rotate: 2deg; }
+:is(.card, .cards > .back, .lobby li):nth-child(odd) { rotate: -2deg; }
+
+/* Имена под картой: чья она, корона у ведущего, и мельче — кто за неё голосовал */
+.card .crown { display: inline-block; margin-left: 5px; vertical-align: -3px; }
+.card small span { font-size: 14px; }
 
 .card.own { opacity: .4; }
 .card.chosen img { box-shadow: 0 0 0 4px var(--accent); }
@@ -275,16 +282,59 @@ nav.row {
 .line-end { padding-right: 15px; }
 
 #hint, #modal-note { margin-top: -15px; }
+#modal-note.name { font-size: 22px; font-weight: 600; overflow-wrap: anywhere; }
 #timer { margin-right: 30px; }
 
-#players li {
-    flex-wrap: wrap;
-    min-height: 50px;
-    border-bottom: 1px solid var(--line);
+/* Игроки: в --own цвет игрока */
+
+#players span { overflow-wrap: anywhere; }
+
+.crown {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    stroke: var(--yellow);
 }
 
-#players small { width: 100%; margin: -10px 0 10px; }
-#players b { min-width: 30px; text-align: right; }
+/* До игры — карты на столе */
+.lobby li { text-align: center; }
+.lobby li:has(.back) { animation: sway 3s ease-in-out infinite alternate; }
+.lobby img { display: block; }
+.lobby span { color: gray; font-weight: 600; }
+.lobby .new { animation: flip .6s; }
+
+@keyframes sway { to { rotate: 1deg; } }
+@keyframes flip { from { transform: perspective(600px) rotateY(90deg); } }
+
+/* В игре — строки, линия под строкой показывает, сколько осталось до победы */
+#players:not(.lobby) li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 8px;
+    padding: 5px 0;
+}
+
+#players:not(.lobby) li::after {
+    --tone: color-mix(in srgb, var(--own) var(--force, 75%), var(--bg));
+    content: "";
+    order: 1;
+    width: 100%;
+    height: 3px;
+    background: linear-gradient(90deg, var(--tone) var(--old), var(--own) var(--old) var(--part), var(--head) var(--part));
+    border-radius: 2px;
+}
+
+/* Кого ждём, тот бледный, а кто вышел или опоздал — серый */
+#players .waited span { opacity: .6; }
+#players .fade { filter: grayscale(1); }
+:not(.score) > .waited { --force: 30%; }
+
+#players :is(i, b) { margin-left: auto; }
+#players i { color: gray; }
+#players i + b { margin-left: 10px; }
+#players b { font: 600 22px/29px system-ui, sans-serif; color: var(--own); }
+#players small { order: 2; width: 100%; }
 
 #invite { display: block; margin: 0 auto; }
 #settings { margin-top: 30px; }
@@ -299,14 +349,6 @@ nav.row {
     border-radius: 12px;
     fill: black;
     stroke: none;
-}
-
-.places { counter-reset: place; }
-
-.places span:first-child::before {
-    counter-increment: place;
-    content: counter(place) ". ";
-    color: var(--green);
 }
 
 /* Поверх страницы */
@@ -466,7 +508,7 @@ nav.row {
     display: flex;
     flex-direction: column;
     gap: 20px;
-    max-width: 500px;
+    width: min(400px, 100%);
     max-height: 100%;
     padding: 20px;
     text-align: center;
