@@ -59,7 +59,7 @@ h1 {
     overflow-wrap: anywhere;
 }
 
-h1:empty, p:empty, small:empty, .cards:empty, #no-move:empty, #next:empty { display: none; }
+h1:empty, p:empty, small:empty, .cards:empty, #next:empty { display: none; }
 
 small { font-size: 14px; color: gray; }
 
@@ -276,8 +276,8 @@ nav.row {
 .card:is(.secret, .chosen) img { animation: breath 4s ease-in-out infinite alternate; }
 
 @keyframes breath {
-    from { box-shadow: 0 0 10px 3px var(--glow); }
-    to { box-shadow: 0 0 26px 8px var(--glow); }
+    from { box-shadow: 0 0 6px 2px var(--glow); }
+    to { box-shadow: 0 0 16px 5px var(--glow); }
 }
 
 /* Ответ известен — остальные карты в тени */
@@ -351,6 +351,8 @@ nav.row {
     gap: 5px 8px;
     padding: 10px 0 5px;
 }
+
+.players:not(.lobby) li + li { margin-top: 12px; }
 
 .players:not(.lobby) li::after {
     --tone: color-mix(in srgb, var(--own) var(--force, 75%), var(--bg));
@@ -445,21 +447,13 @@ summary::-webkit-details-marker { display: none; }
     display: flex;
     align-items: center;
     justify-content: space-between;
-    max-width: 320px;
+    max-width: 260px;
+    height: 64px; /* стрелки на месте, даже когда между ними пусто */
     margin: 0 auto;
 }
 
 #big :is(#to-draft, #choose) { background: var(--accent); }
 :is(#to-draft, #choose) svg { width: 64px; height: 64px; padding: 16px; }
-
-#no-move {
-    padding: 5px 10px;
-    font-size: 14px;
-    white-space: nowrap;
-    color: white;
-    background: #0006;
-    border-radius: 20px;
-}
 
 /* Подпись хода, пока карту тянут вверх */
 #stamp {

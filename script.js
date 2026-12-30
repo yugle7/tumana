@@ -98,7 +98,6 @@ const bigImage = $('big-image');
 const underImage = $('under-image');
 const stamp = $('stamp');
 const toDraftButton = $('to-draft');
-const noMoveText = $('no-move');
 const chooseButton = $('choose');
 
 // 5. Ассоциация к карте
@@ -542,7 +541,6 @@ const canExplain = card => !puzzle && me === leader && card === me.card;
 
 const toOpen = card => {
     const move = getMove(card);
-    const canWrite = !puzzle && (tab === 'hand' || canExplain(card));
     bigCard = card;
     bigImage.src = cardUrl(card);
     setDrag(0, 0);
@@ -550,9 +548,7 @@ const toOpen = card => {
     chooseButton.title = move;
     // Ведущий загадывает там же, где записывают ассоциацию, поэтому ему хватает карандаша
     chooseButton.hidden = !move || room?.phase === 'clue';
-    toDraftButton.hidden = !canWrite;
-    // Ведущий не угадывает: на чужих картах вместо кнопки надпись
-    noMoveText.textContent = !canWrite && room?.phase === 'vote' && me === leader ? S.othersVote : '';
+    toDraftButton.hidden = puzzle || tab !== 'hand' && !canExplain(card);
     big.hidden = false;
 }
 
