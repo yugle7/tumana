@@ -4,7 +4,7 @@
         <polyline points="14 5, 21 12, 14 19"/>
     </symbol>
     <symbol id="pause" viewBox="0 0 24 24">
-        <path d="M8 5v14M16 5v14"/>
+        <path d="M8 3v17M16 3v17"/>
     </symbol>
     <symbol id="sound" viewBox="0 0 24 24">
         <path d="M3 8h2.5a2 2 0 0 0 1.4-.6l3.4-3.4a1 1 0 0 1 1.7.7v14.6a1 1 0 0 1-1.7.7l-3.4-3.4a2 2 0 0 0-1.4-.6H3a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z"/>
