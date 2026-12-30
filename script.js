@@ -12,7 +12,6 @@ const setLanguage = () => {
     S = translations[language];
 
     document.title = S.title;
-    colorsBox.innerHTML = COLORS.map((q, i) => `<input type="radio" name="color" value="${i}" aria-label="${S.color} ${i + 1}" style="--own: ${q}"/>`).join('');
     deckWords.insertAdjacentHTML('beforeend', decks.map(q => `<label><input type="checkbox" value="${q.id}"/>${q[language]}</label>`).join(''));
     document.querySelectorAll('[data-i18n]').forEach(q => q.textContent = S[q.dataset.i18n]);
     document.querySelectorAll('[data-i18n-placeholder]').forEach(q => q.placeholder = S[q.dataset.i18nPlaceholder]);
@@ -29,7 +28,6 @@ const $ = id => document.getElementById(id);
 const mainPage = $('main');
 const joinForm = $('join-form');
 const nameInput = $('name');
-const colorsBox = $('colors');
 const codeField = $('code-field');
 const codeInput = $('code');
 const errorText = $('error');
@@ -133,7 +131,6 @@ localStorage.setItem('key', key);
 let room = null;  // комната целиком, как она лежит на сервере. Правила в game.js, код комнаты — в адресе после #
 let me;           // игрок в ней
 let leader;       // и ведущий
-let found = null; // комната по коду на странице входа: в ней видно, какие цвета заняты
 let clock = 0;    // на сколько секунд часы сервера впереди
 let offline = false;
 let mute;
@@ -217,11 +214,16 @@ function getFace(player) {
     return `${i % 3 * 50}% ${Math.floor(i / 3) * 100 / 3}%`;
 }
 
-// До игры каждый игрок — карта на столе, а свободное место лежит рубашкой вверх. isNew — карта переворачивается
-const seatHtml = (player, isNew) => player ? `<li ${onKick(player)}>
+// До игры на столе места всех цветов. Свободное лежит рубашкой вверх: нажал — пересел, и карта переворачивается
+const seatHtml = (color, i) => {
+    const player = room.players.find(q => q.color === i);
+    if (!player) return `<li><button class="back" style="background-color: ${color}" onclick="toSeat(${i})" aria-label="${S.color} ${i + 1}"></button><span>&nbsp;</span></li>`;
+    const isNew = !playersList.children[i]?.querySelector('.face');
+    return `<li ${onKick(player)}>
         <div class="face ${isNew ? 'new' : ''}" style="background-position: ${getFace(player)}"></div>
         ${nameHtml(player)}
-    </li>` : '<li><div class="back"></div><span>?</span></li>';
+    </li>`;
+}
 
 // В игре линия под строкой — дорожка до победы, новые очки на ней ярче. Кого ждём, тот бледный.
 // Корона у ведущего, а в конце игры у победителя
@@ -302,10 +304,7 @@ const poll = async () => {
 const showPage = page => [mainPage, roomPage, puzzlePage].forEach(q => q.hidden = q !== page);
 
 const toMain = (error = '') => {
-    if (room) {
-        found = room;
-        codeInput.value = room.id;
-    }
+    if (room) codeInput.value = room.id;
     errorText.textContent = error;
     room = null;
     puzzle = null;
@@ -313,7 +312,6 @@ const toMain = (error = '') => {
     closeDraft();
     closeTip();
     closeModal();
-    setColors();
     showPage(mainPage);
     setWakeLock();
 }
@@ -443,6 +441,7 @@ const getStatus = () => {
 const getHint = () => {
     const {phase, paused} = room;
     const need = getNeed();
+    if (phase === 'lobby') return S.toSeat;
     if (paused) return need > 0 ? S.missing(need) : S.stopped;
     if (phase === 'score') return me.ready ? S.wait : S.toNext;
     return me === leader && {clue: S.yourClue, play: S.wait, vote: S.wait}[phase] || '';
@@ -502,13 +501,9 @@ const setRoom = () => {
 
 const setPlayers = () => {
     const {phase, players} = room;
-    const seated = playersList.querySelectorAll('.face').length; // чьи карты уже открыты
-    const seats = Math.min(getCapacity(room), Math.max(MIN_PLAYERS, players.length + 1));
     const places = phase === 'end' ? [...players].sort((a, b) => b.score - a.score) : players;
     playersList.className = `players ${phase}`;
-    playersList.innerHTML = (phase === 'lobby'
-        ? [...Array(seats)].map((_, i) => seatHtml(players[i], i >= seated))
-        : places.map(playerHtml)).join('');
+    playersList.innerHTML = (phase === 'lobby' ? COLORS.map(seatHtml) : places.map(playerHtml)).join('');
 }
 
 // Комнату присылают чужие телефоны: числа из неё приводятся к числам, чтобы в разметку не попало другое
@@ -794,52 +789,24 @@ puzzleExitButton.onclick = () => toMain();
 
 // Кнопки
 
-// Цвет игрока помнится на телефоне, а сначала он случайный
+// Сначала цвет случайный. Выбрал другой — телефон его запомнит
 let color = load('color', Math.floor(Math.random() * COLORS.length));
 
-// Занятые в комнате цвета бледные. Занят выбранный — вместо него следующий свободный
-const setColors = () => {
-    const taken = found ? getTaken(found, key) : [];
-    const free = getFree(taken, color);
-    [...colorsBox.children].forEach((q, i) => {
-        q.disabled = taken.includes(i);
-        q.checked = i === free;
-    });
-    nameInput.style.color = COLORS[free];
-}
-
-colorsBox.onchange = e => {
-    color = +e.target.value;
-    setColors();
-}
-
-// Комната по введённому коду. С ней же потом и входим, второй раз не спрашиваем
-const toFind = async () => {
-    const id = codeInput.value;
-    const res = await send(id);
-    if (id !== codeInput.value) return; // код уже другой
-    found = res?.room;
-    setColors();
-}
-
-codeInput.oninput = () => {
-    found = null;
-    setColors();
-    if (codeInput.value.length === codeInput.maxLength) toFind();
+const toSeat = i => {
+    color = i;
+    save('color', color);
+    toAct('color', {color});
 }
 
 const toJoin = async old => {
     localStorage.setItem('name', nameInput.value);
-    save('color', color);
     const next = await exchange(old, 'join', {name: nameInput.value, color});
     if (next) getPlayer(next, key) ? toRoom(next) : toMain(S.errors.full);
-    else if (next === null) toMain(S.errors.room);
 }
 
-const toEnter = async () => {
-    if (!found) await toFind();
-    if (found) toJoin(found);
-    else if (!offline) toMain(S.errors.room);
+const toEnter = async id => {
+    const res = await send(id);
+    if (res) res.room ? toJoin(res.room) : toMain(S.errors.room);
 }
 
 // Колоды: выбор хранится на телефоне создателя
@@ -874,7 +841,7 @@ nameInput.onchange = () => nameInput.value = nameInput.value.trim();
 
 joinForm.onsubmit = e => {
     e.preventDefault();
-    codeInput.value ? toEnter() : codeInput.focus();
+    codeInput.value ? toEnter(codeInput.value) : codeInput.focus();
 }
 
 createButton.onclick = () => nameInput.reportValidity() && toCreate();
@@ -976,10 +943,11 @@ window.onhashchange = () => location.reload();
     settingInputs.forEach(q => q.value = saved[q.id] || q.value);
     setChosen(load('chosen', []));
 
-    codeInput.value = location.hash.slice(1);
+    const id = location.hash.slice(1);
+    codeInput.value = id;
     // По ссылке друга комната откроется, только если игрок уже в ней, иначе — вход с готовым кодом
-    const entered = toFind(); // без кода это просто проверка связи
-    if (codeInput.value) entered.then(() => found && getPlayer(found, key) ? toRoom(found) : toMain());
+    const entered = send(id); // без кода это просто проверка связи
+    if (id) entered.then(res => res?.room && getPlayer(res.room, key) ? toRoom(res.room) : toMain());
     else toMain();
 
     setInterval(setTimer, 500);

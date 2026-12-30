@@ -299,6 +299,13 @@ test('цвет занят — достаётся следующий свобод
     equal(enter('b', 8).color, 8);
 });
 
+test('до начала можно пересесть, а во время игры — нет', () => {
+    begin('ab');
+    equal([call('a', 'color', {color: 7}).color, call('b', 'color', {color: 7}).color], [7, 8]);
+    begin();
+    equal(call('a', 'color', {color: 7}).color, 0);
+});
+
 test('создатель убирает игрока', () => {
     begin('ab');
     equal(room.phase, 'lobby');

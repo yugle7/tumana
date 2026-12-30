@@ -198,6 +198,7 @@ const act = (room, key, action, data, now) => {
 
     if (action === 'leave') leave(room, player, now);
     if (action === 'kick' && target) leave(room, target, now);
+    if (action === 'color' && phase === 'lobby') player.color = getFree(getTaken(room, key), data.color);
     // Загадать можно и заранее: карта уйдёт на стол, как только игрок станет ведущим. Пустая ассоциация — передумал
     if (action === 'clue' && inHand) player.plan = clue.trim() ? {card, clue: clue.trim(), note: note.trim()} : null;
     // Ведущий поправил объяснение, пока остальные думают

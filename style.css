@@ -184,32 +184,6 @@ input:disabled, textarea:disabled {
 
 #join-form { display: grid; gap: 10px; }
 
-/* Цвет игрока: выбранный кружок крупнее, занятые бледные */
-#colors { display: grid; grid-template-columns: repeat(10, 1fr); }
-
-#colors input {
-    display: grid;
-    place-content: center;
-    height: 38px;
-    padding: 0;
-    background: none;
-    border: none;
-    appearance: none;
-    cursor: pointer;
-}
-
-#colors input::before {
-    content: "";
-    width: 20px;
-    height: 20px;
-    background: var(--own);
-    border-radius: 50%;
-    transition: scale .2s;
-}
-
-#colors :checked::before { scale: 1.4; }
-#colors :disabled { opacity: .2; cursor: default; }
-
 .rules { counter-reset: rule; }
 
 .rules li {
@@ -278,7 +252,7 @@ nav.row {
 }
 
 .back { background: #2f7f6b url("back.svg") center / cover; }
-.lobby :is(.back, .face) { aspect-ratio: 8 / 9; }
+.lobby :is(.back, .face) { display: block; aspect-ratio: 8 / 9; border-radius: 10px; }
 .face { background: url("players.jpg") 0 0 / 300% 400%; }
 
 /* Карты лежат чуть вразнобой, но друг друга не касаются */
@@ -352,13 +326,12 @@ nav.row {
     rotate: -18deg;
 }
 
-/* До игры — карты на столе */
-.lobby li { text-align: center; }
-.lobby li:has(.back) { animation: sway 3s ease-in-out infinite alternate; }
-.lobby span { color: gray; }
+/* До игры — карты на столе, у каждого места свой цвет */
+.lobby { grid-template-columns: repeat(5, 1fr); gap: 14px 10px; }
+.lobby li { min-width: 0; text-align: center; }
+.lobby span { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lobby .new { animation: flip .6s; }
 
-@keyframes sway { to { rotate: calc(-1 * var(--tilt)); } }
 @keyframes flip { from { transform: perspective(600px) rotateY(90deg); } }
 
 /* В игре — строки, линия под строкой показывает, сколько осталось до победы */
