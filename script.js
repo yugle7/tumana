@@ -12,7 +12,7 @@ const setLanguage = () => {
     S = translations[language];
 
     document.title = S.title;
-    deckSelect.innerHTML = decks.map(q => `<option value="${q.id}">${q[language]}</option>`).join('');
+    deckWords.insertAdjacentHTML('beforeend', decks.map(q => `<label><input type="checkbox" value="${q.id}"/>${q[language]}</label>`).join(''));
     document.querySelectorAll('[data-i18n]').forEach(q => q.textContent = S[q.dataset.i18n]);
     document.querySelectorAll('[data-i18n-placeholder]').forEach(q => q.placeholder = S[q.dataset.i18nPlaceholder]);
     document.querySelectorAll('[data-i18n-aria-label]').forEach(q => q.setAttribute('aria-label', S[q.dataset.i18nAriaLabel]));
@@ -61,7 +61,9 @@ const hintText = $('hint');
 const lobby = $('lobby');
 const inviteButton = $('invite');
 const settings = $('settings');
-const deckSelect = $('deck');
+const deckBlock = $('deck-block');
+const deckWords = $('deck-words');
+const chosenText = $('chosen');
 const settingInputs = settings.querySelectorAll('input');
 const deal = $('deal');
 const tabButtons = [$('table'), $('hand')];
@@ -475,7 +477,7 @@ const setRoom = () => {
 
     lobby.hidden = !inLobby;
     if (inLobby) qrBox.innerHTML = qrHtml(location.href);
-    settings.hidden = !inLobby || me !== getHost(room);
+    settings.hidden = deckBlock.hidden = !inLobby || me !== getHost(room);
 
     deal.hidden = inLobby || inEnd;
     setCards();
@@ -783,8 +785,25 @@ const toEnter = async id => {
     if (res) res.room ? toJoin(res.room) : toMain(S.errors.room);
 }
 
-// Номера карт выбранной колоды
-const getDeck = () => decks[deckSelect.selectedIndex].cards;
+// Колоды: выбор хранится на телефоне создателя
+
+let chosen; // выбранные колоды
+
+const setChosen = ids => {
+    chosen = decks.filter(q => ids.includes(q.id));
+    deckWords.querySelectorAll('input').forEach(q => q.checked = ids.includes(q.value));
+    chosenText.textContent = chosen.map(q => q[document.documentElement.lang]).join(', ') || S.allDecks;
+    save('chosen', ids);
+}
+
+deckWords.onchange = () => setChosen([...deckWords.querySelectorAll(':checked')].map(q => q.value));
+$('all-decks').onclick = () => setChosen([]);
+
+// Номера карт без повторов. Не выбрана ни одна колода — играем всеми, кроме взрослой
+const getDeck = () => {
+    const playing = chosen.length ? chosen : decks.filter(q => q.id !== 'adult');
+    return [...new Set(playing.flatMap(q => q.cards))];
+}
 
 // Код новой комнаты — случайный, пока не попадётся свободный
 const toCreate = async () => {
@@ -803,9 +822,9 @@ joinForm.onsubmit = e => {
 
 createButton.onclick = () => nameInput.reportValidity() && toCreate();
 
-// Настройки игры хранятся на телефоне создателя и попадают в комнату вместе с началом игры. От колоды — только карты
+// Настройки игры хранятся на телефоне создателя и попадают в комнату вместе с началом игры
 const getSettings = () => {
-    const res = {deck: deckSelect.value};
+    const res = {};
     settingInputs.forEach(q => res[q.id] = q.value = Math.max(q.min, Math.min(q.max, q.value)));
     save('settings', res);
     return {...res, deck: getDeck()};
@@ -886,8 +905,9 @@ window.onhashchange = () => location.reload();
     setLanguage();
     setMute(!!localStorage.getItem('mute'));
     nameInput.value = localStorage.getItem('name') || '';
-    Object.entries(load('settings', {})).forEach(([id, value]) => $(id).value = value);
-    if (!deckSelect.value) deckSelect.selectedIndex = 0; // такой колоды больше нет
+    const saved = load('settings', {});
+    settingInputs.forEach(q => q.value = saved[q.id] || q.value);
+    setChosen(load('chosen', ['main']));
 
     const id = location.hash.slice(1);
     codeInput.value = id;

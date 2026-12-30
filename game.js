@@ -6,6 +6,7 @@
 const MIN_PLAYERS = 3;
 const MAX_PLAYERS = 10;
 const MIN_SIZE = 3;
+const MAX_DECK = 200; // больше за игру не понадобится, а комната останется лёгкой
 const SCORE_TIME = 40;
 const MOVES = {play: 'card', vote: 'vote', score: 'ready'}; // чем игрок отвечает в каждой фазе
 
@@ -100,11 +101,11 @@ const put = (room, player, card) => {
 // settings: deck — номера карт, limit — до скольки очков, think — секунд ведущему, time — секунд остальным, size — карт в руке
 const start = (room, settings, now) => {
     const {players} = room;
-    const {deck, size} = settings;
+    const deck = shuffle(settings.deck).slice(0, MAX_DECK);
     Object.assign(room, settings, {
+        deck,
         cards: deck.length,
-        size: Math.min(size, Math.floor(deck.length / players.length) - 1), // чтобы карт хватило всем
-        deck: shuffle(deck),
+        size: Math.min(settings.size, Math.floor(deck.length / players.length) - 1), // чтобы карт хватило всем
         discard: [],
         round: 0,
         leader: Math.floor(Math.random() * players.length)

@@ -111,7 +111,7 @@ button:disabled {
     opacity: 1;
 }
 
-input, textarea, select {
+input, textarea {
     width: 100%;
     padding: 9px 14px;
     background: var(--field);
@@ -125,12 +125,7 @@ textarea {
     resize: none;
 }
 
-select {
-    appearance: none;
-    cursor: pointer;
-}
-
-:is(input, textarea, select):focus { border-color: var(--accent); }
+input:focus, textarea:focus { border-color: var(--accent); }
 
 input[type="number"] {
     width: 100px;
@@ -145,24 +140,15 @@ input:disabled, textarea:disabled {
     opacity: 1;
 }
 
-/* Значок внутри поля справа */
+/* Кнопка-значок внутри поля справа */
 .field { position: relative; }
-.field :is(input, select) { padding-right: 50px; }
+.field input { padding-right: 50px; }
 
 .field button {
     position: absolute;
     right: 0;
     bottom: 0;
     line-height: 0;
-}
-
-select + svg {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    padding: 17px;
-    rotate: 90deg;
-    pointer-events: none;
 }
 
 /* Поле заполнено */
@@ -353,7 +339,31 @@ nav.row {
 .players small { order: 2; width: 100%; }
 
 #invite { display: block; margin: 0 auto; }
-#settings { margin-top: 30px; }
+
+/* Колоды: видны выбранные, по нажатию раскрываются все. Не выбрана ни одна — подсвечена кнопка «все» */
+#deck-block { margin-top: 20px; }
+
+summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    list-style: none;
+    cursor: pointer;
+}
+
+summary::-webkit-details-marker { display: none; }
+summary svg { padding: 17px; margin-right: -17px; rotate: 90deg; }
+[open] > summary svg { rotate: -90deg; }
+
+#chosen { width: 100%; }
+[open] #chosen { display: none; }
+
+#deck-words { display: flex; flex-wrap: wrap; gap: 0 18px; }
+#deck-words :is(label, button) { position: relative; padding: 6px 0; color: gray; cursor: pointer; }
+#deck-words input { position: absolute; opacity: 0; pointer-events: none; }
+#chosen, #deck-words label:has(:checked), #deck-words:not(:has(:checked)) button { color: var(--accent); }
+
 #settings .row { margin-top: 10px; }
 
 #qr svg {

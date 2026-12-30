@@ -284,6 +284,11 @@ test('раздаются карты выбранной колоды', () => {
     equal([room.cards, allCards()], [cards.length, cards]);
 });
 
+test('из нескольких колод в игру попадает не больше двухсот карт без повторов', () => {
+    begin('abcd', {}, 700);
+    equal([room.cards, new Set(allCards()).size], [200, 200]);
+});
+
 test('в каждой колоде карт на десятерых, они не повторяются и есть в cards/', () => {
     decks.forEach(({id, cards}) => {
         ok(cards.length >= 70 && new Set(cards).size === cards.length, id);
