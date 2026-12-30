@@ -167,28 +167,28 @@ const cardHtml = (card, mark, names = '') =>
 
 const isPlanned = card => card === me.plan?.card;
 
-// Под картой первое слово ассоциации. В рамке — загаданная заранее: уйдёт на стол, когда игрок станет ведущим
+// Под картой первое слово ассоциации. С ореолом — загаданная заранее: уйдёт на стол, когда игрок станет ведущим
 const handCardHtml = card => {
     const [word] = drafts[card]?.clue.match(/[^\s.,:;!?…]+/) || [''];
-    return cardHtml(card, isPlanned(card) ? 'planned' : '', `<small>${escapeHtml(word)}</small>`);
+    return cardHtml(card, isPlanned(card) ? 'secret' : '', `<small>${escapeHtml(word)}</small>`);
 }
 
 const tableCardHtml = card => {
     const {phase, players} = room;
-    const mark = card === me.vote ? 'chosen' : phase === 'vote' && card === me.card ? 'own' : '';
-    if (phase !== 'score') return cardHtml(card, mark);
+    if (phase !== 'score') return cardHtml(card, card === me.vote ? 'chosen' : phase === 'vote' && card === me.card ? 'own' : '');
 
     const owner = players.find(q => q.card === card);
     const voters = players.filter(q => q.vote === card).map(nameHtml);
-    return cardHtml(card, mark, `
-        ${playerNameHtml(owner, owner === leader)}
+    const secret = owner === leader;
+    return cardHtml(card, secret ? 'secret' : card === me.vote ? 'chosen' : 'dim', `
+        ${playerNameHtml(owner, secret)}
         <small>${voters.join(', ')}</small>
     `);
 }
 
 const puzzleCardHtml = card => {
     const {chosen, right} = puzzle;
-    return cardHtml(card, !chosen ? '' : card === right ? 'right' : card === chosen ? 'wrong' : '');
+    return cardHtml(card, !chosen ? '' : card === right ? 'secret' : card === chosen ? 'chosen' : 'dim');
 }
 
 // За что очки: «+3 верный ответ, +1 за голоса»
@@ -495,12 +495,16 @@ const setPlayers = () => {
 }
 
 // Комнату присылают чужие телефоны: числа из неё приводятся к числам, чтобы в разметку не попало другое
+// Карты те же — перерисовывать незачем, и ореол дышит ровно
+let cardsHtml;
+
 const setCards = () => {
     tabButtons.forEach(q => q.classList.toggle('selected', q.id === tab));
-    cardsGrid.innerHTML = [
+    const html = [
         ...getCards().map(Number).map(tab === 'table' ? tableCardHtml : handCardHtml),
         ...getBacks().map(() => '<div class="back"></div>')
     ].join('') || `<small>${S.noCards}</small>`;
+    if (html !== cardsHtml) cardsGrid.innerHTML = cardsHtml = html;
 }
 
 tabButtons.forEach(q => q.onclick = () => {

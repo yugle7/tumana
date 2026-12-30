@@ -253,7 +253,7 @@ nav.row {
 .lobby :is(.back, .face) { aspect-ratio: 8 / 9; }
 .face { background: url("players.jpg") 0 0 / 300% 400%; }
 
-/* Карты лежат чуть вразнобой, но друг друга не касаются, даже в рамке */
+/* Карты лежат чуть вразнобой, но друг друга не касаются */
 .card, .cards > .back, .lobby li { --tilt: 1deg; rotate: var(--tilt); }
 :is(.card, .cards > .back, .lobby li):nth-child(odd) { --tilt: -1deg; }
 
@@ -262,9 +262,21 @@ nav.row {
 .card small span { font-size: 14px; }
 
 .card.own { opacity: .4; }
-.card.chosen img { box-shadow: 0 0 0 4px var(--accent); }
-.card:is(.right, .planned) img { box-shadow: 0 0 0 4px var(--green); }
-.card.wrong img { box-shadow: 0 0 0 4px var(--red); }
+
+/* Ореол дышит: у загаданной карты зелёный, у выбранной жёлтый. Соседние карты лежат поверх него */
+.cards { isolation: isolate; }
+.card:is(.secret, .chosen) { z-index: -1; }
+.secret { --glow: var(--green); }
+.chosen { --glow: var(--yellow); }
+.card:is(.secret, .chosen) img { animation: breath 2s ease-in-out infinite alternate; }
+
+@keyframes breath {
+    from { box-shadow: 0 0 10px 3px var(--glow); }
+    to { box-shadow: 0 0 26px 8px var(--glow); }
+}
+
+/* Ответ известен — остальные карты в тени */
+.dim img { filter: brightness(.7); }
 
 /* Ассоциация, а сразу под ней объяснение */
 .head { display: flex; flex-wrap: wrap; row-gap: 6px; }
