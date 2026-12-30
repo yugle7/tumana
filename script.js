@@ -141,7 +141,7 @@ const drafts = load('drafts', {}); // записанные ассоциации 
 let oldDraft;                      // какой была ассоциация, пока её не начали менять
 
 const rounds = load('rounds', []); // раунды из игр с друзьями, они же задачки: {cards, clue, note}
-let answers = load('answers', []); // ответы на задачки: угадал или нет, у пропущенных пусто
+let answers = {...load('answers', {})}; // ответы на задачки: угадал или нет, у пропущенных пусто
 let puzzle = null;                 // открытая задачка: {index, cards, right, clue, note, chosen}
 
 // Генераторы HTML
@@ -155,7 +155,9 @@ const cardUrl = card => `cards/${card}.jpg`;
 // Цвет игрока у всех одинаковый, только сам себе каждый зелёный
 const getColor = player => player === me ? 'var(--green)' : COLORS[player.seat];
 const nameHtml = player => `<span style="color: ${getColor(player)}">${escapeHtml(player.name)}</span>`;
-const crownHtml = iconHtml('leader', 'crown');
+// Имя с короной над первой буквой
+const playerNameHtml = (player, crowned) =>
+    `<span class="player">${crowned ? iconHtml('leader', 'crown') : ''}${nameHtml(player)}</span>`;
 const setIcon = (button, id) => button.querySelector('use').setAttribute('href', `sprite.svg#${id}`);
 
 const cardHtml = (card, mark, names = '') =>
@@ -177,7 +179,7 @@ const tableCardHtml = card => {
     const owner = players.find(q => q.card === card);
     const voters = players.filter(q => q.vote === card).map(nameHtml);
     return cardHtml(card, mark, `
-        <span>${nameHtml(owner)}${owner === leader ? crownHtml : ''}</span>
+        ${playerNameHtml(owner, owner === leader)}
         <small>${voters.join(', ')}</small>
     `);
 }
@@ -224,8 +226,7 @@ const playerHtml = player => {
     const getPart = score => `${Math.min(100, score / limit * 100)}%`;
     return `<li class="${player.gone || player.wait ? 'fade' : ''} ${waited ? 'waited' : ''}" ${onKick(player)}
         style="--own: ${getColor(player)}; --part: ${getPart(player.score)}; --old: ${getPart(player.score - (inScore && player.gain))}">
-        ${nameHtml(player)}
-        ${crowned ? crownHtml : ''}
+        ${playerNameHtml(player, crowned)}
         ${inScore && player.gain ? `<i>+${+player.gain}</i>` : ''}
         <b>${+player.score}</b>
         ${inScore ? `<small>${getReasons(player)}</small>` : ''}
@@ -234,7 +235,7 @@ const playerHtml = player => {
 
 // Счёт в задачках — такая же строка, а дорожка длиной во все задачки
 const puzzleScoreHtml = () => {
-    const score = answers.filter(Boolean).length;
+    const score = getPuzzles().filter(getAnswer).length;
     const gain = puzzle.chosen && puzzle.chosen === puzzle.right ? 1 : 0;
     const getPart = q => `${q / getPuzzles().length * 100}%`;
     return `<li style="--own: var(--green); --part: ${getPart(score)}; --old: ${getPart(score - gain)}">
@@ -488,12 +489,16 @@ const setRoom = () => {
     nextButton.textContent = getNextText();
 }
 
+let crownedIn; // в каком раунде корона уже нарисована
+
 const setPlayers = () => {
     const {phase, players} = room;
+    const round = phase === 'end' ? phase : room.round;
     const seated = playersList.querySelectorAll('.face').length; // чьи карты уже открыты
     const seats = Math.min(getCapacity(room), Math.max(MIN_PLAYERS, players.length + 1));
     const places = phase === 'end' ? [...players].sort((a, b) => b.score - a.score) : players;
-    playersList.className = `players ${phase}`;
+    playersList.className = `players ${phase} ${round === crownedIn ? '' : 'passed'}`;
+    crownedIn = round;
     playersList.innerHTML = (phase === 'lobby'
         ? [...Array(seats)].map((_, i) => seatHtml(players[i], i >= seated))
         : places.map(playerHtml)).join('');
@@ -723,7 +728,7 @@ draftForm.onsubmit = e => {
 // Первая нерешённая задачка, начиная с номера from. Пропущенные ещё вернутся по кругу
 const toPuzzle = from => {
     const all = getPuzzles();
-    const index = all.map((_, i) => (from + i) % all.length).find(i => answers[i] == null);
+    const index = all.map((_, i) => (from + i) % all.length).find(i => getAnswer(all[i]) == null);
     const next = all[index];
     puzzle = next ? {...next, index, cards: shuffle(next.cards), right: next.cards[0]} : {cards: []};
     setPuzzle();
@@ -739,9 +744,14 @@ const getPuzzles = () => [
     ...rounds
 ];
 
+// Ответ помнится по загаданной карте и ассоциации, а не по номеру: задачки бывают новые и удалённые
+const getKey = (card, clue) => `${card} ${clue}`;
+const getAnswer = ({cards, clue}) => answers[getKey(cards[0], clue)];
+
 const toSolve = card => {
+    const {right, clue} = puzzle;
     puzzle.chosen = card;
-    answers[puzzle.index] = card === puzzle.right;
+    answers[getKey(right, clue)] = card === right;
     save('answers', answers);
     setPuzzle();
 }
@@ -765,7 +775,7 @@ toPuzzlesButton.onclick = () => toPuzzle(0);
 puzzleSkipButton.onclick = () => toPuzzle(puzzle.index + 1);
 
 puzzleRestartButton.onclick = () => {
-    answers = [];
+    answers = {};
     save('answers', answers);
     toPuzzle(0);
 }

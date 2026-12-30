@@ -4,7 +4,7 @@ const vm = require('vm');
 const test = require('node:test');
 const {deepStrictEqual: equal, ok} = require('assert');
 
-['game.js', 'decks.js'].forEach(q => vm.runInThisContext(fs.readFileSync(`${__dirname}/${q}`, 'utf8')));
+['game.js', 'decks.js', 'data.js'].forEach(q => vm.runInThisContext(fs.readFileSync(`${__dirname}/${q}`, 'utf8')));
 
 let room;
 let now;
@@ -294,6 +294,10 @@ test('в каждой колоде карт на десятерых, они не
         ok(cards.length >= 70 && new Set(cards).size === cards.length, id);
         cards.forEach(q => ok(fs.existsSync(`${__dirname}/cards/${q}.jpg`), `${id}: ${q}`));
     });
+});
+
+test('все карты задачек есть в cards/', () => {
+    puzzles.forEach(q => q.cards.forEach(n => ok(fs.existsSync(`${__dirname}/cards/${n}.jpg`), n)));
 });
 
 test('больше десяти не войдёт', () => {

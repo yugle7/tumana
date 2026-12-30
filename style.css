@@ -257,8 +257,8 @@ nav.row {
 .card, .cards > .back, .lobby li { --tilt: 1deg; rotate: var(--tilt); }
 :is(.card, .cards > .back, .lobby li):nth-child(odd) { --tilt: -1deg; }
 
-/* Имена под картой: чья она, корона у ведущего, и мельче — кто за неё голосовал */
-.card .crown { display: inline-block; margin-left: 5px; vertical-align: -3px; }
+/* Имена под картой: чья она, и мельче — кто за неё голосовал */
+.card .player { margin-top: 18px; }
 .card small span { font-size: 14px; }
 
 .card.own { opacity: .4; }
@@ -292,11 +292,26 @@ nav.row {
 
 .players span { overflow-wrap: anywhere; }
 
+/* Корона надета набекрень на первую букву имени. Перешла к другому — рисуется заново */
+.player { position: relative; }
+
 .crown {
-    width: 20px;
-    height: 20px;
+    position: absolute;
+    top: -12px;
+    left: -9px;
+    width: 22px;
+    height: 17px;
     padding: 0;
     stroke: var(--yellow);
+    stroke-width: 2.6;
+    rotate: -14deg;
+}
+
+.passed .crown { animation: draw .7s ease-in-out; }
+
+@keyframes draw {
+    from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+    to { stroke-dasharray: 1; stroke-dashoffset: 0; }
 }
 
 /* До игры — карты на столе */
@@ -314,7 +329,7 @@ nav.row {
     flex-wrap: wrap;
     align-items: center;
     gap: 5px 8px;
-    padding: 5px 0;
+    padding: 10px 0 5px;
 }
 
 .players:not(.lobby) li::after {
@@ -328,7 +343,7 @@ nav.row {
 }
 
 /* Кого ждём, тот бледный, а кто вышел или опоздал — серый */
-.players .waited span { opacity: .6; }
+.waited .player span { opacity: .6; }
 .players .fade { filter: grayscale(1); }
 :not(.score) > .waited { --force: 30%; }
 

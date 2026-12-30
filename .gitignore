@@ -2,6 +2,7 @@
 .venv
 .idea
 .DS_Store
+.vk
 __pycache__
 tmp
 dev

@@ -1,7 +1,7 @@
 """Колоды из общей базы картинок.
 
 База — картинки cards/1.jpg, cards/2.jpg … и описания к ним в base/cards.js: загадки, темы, оценки от 1 до 10.
-Посмотреть её и поискать в ней — base/index.html. Колода — это номера карт, одна карта может быть в нескольких.
+Посмотреть её, поискать в ней и удалить лишнее — base/index.html. Колода — это номера карт, одна карта может быть в нескольких.
 
 python3 cards.py        — собрать колоды заново (decks.js) после правки DECKS или описаний
 python3 cards.py папка  — сначала добавить в базу картинки из папки (macOS), темой у них станет имя папки
@@ -50,7 +50,7 @@ def to_json(value):
 
 def add(cards, folder):
     images = sorted(p for p in folder.iterdir() if p.suffix.lower() in ('.jpg', '.jpeg', '.png', '.webp', '.heic'))
-    for n, p in enumerate(images, len(cards) + 1):
+    for n, p in enumerate(images, cards[-1]['n'] + 1):
         subprocess.run(['sips', '-Z', '1000', '-s', 'format', 'jpeg', '-s', 'formatOptions', '60',
                         p, '--out', ROOT / 'cards' / f'{n}.jpg'], check=True, stdout=subprocess.DEVNULL)
         cards.append({'n': n, 'title': p.stem, 'artist': '', 'year': '', 'link': '', 'text': '', 'riddles': [],
@@ -63,7 +63,7 @@ def add(cards, folder):
 
 def pick(cards, source):
     if isinstance(source, range):
-        return list(source)
+        return [q['n'] for q in cards if q['n'] in source]
     themes = {q for q in source.split(', ') if q}
     found = [q for q in cards if (not themes or themes & set(q['themes'])) and (ADULT in themes or ADULT not in q['themes'])]
     found.sort(key=lambda q: -q['interest'] - q['depth'])

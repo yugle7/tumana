@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Туманка: база карт</title>
 <style>
-:root { color-scheme: light dark; --page: light-dark(#e6e4e0, #1d1e1f); --bg: light-dark(#f7f6f4, #2a2b2c); --text: light-dark(#4d5156, #c0c1c2); --gray: light-dark(#6f7072, #98999b); --green: light-dark(#2f8a6a, #5bbf9a); --accent: light-dark(#6169c9, #d4b45f); }
+:root { color-scheme: light dark; --page: light-dark(#e6e4e0, #1d1e1f); --bg: light-dark(#f7f6f4, #2a2b2c); --text: light-dark(#4d5156, #c0c1c2); --gray: light-dark(#6f7072, #98999b); --green: light-dark(#2f8a6a, #5bbf9a); --accent: light-dark(#6169c9, #d4b45f); --red: light-dark(#b5574c, #d68a80); }
 * { margin: 0; padding: 0; box-sizing: border-box; border: none; outline: none; font: 400 18px/1.5 system-ui, sans-serif; color: var(--text); -webkit-tap-highlight-color: transparent; }
 body { max-width: 1400px; margin: 0 auto; padding: 30px; background: var(--page); }
 h1 { font-size: 30px; }
@@ -24,7 +24,13 @@ nav select { max-width: 250px; }
 
 dialog { width: 100%; max-width: none; height: 100dvh; max-height: none; padding: 20px; background: var(--bg); }
 dialog[open] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 460px; gap: 30px; }
+#stage { position: relative; overflow: hidden; }
 #big { width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
+#frame { position: absolute; outline: 2px solid white; box-shadow: 0 0 0 100vmax #000a; cursor: move; touch-action: none; }
+#frame i { position: absolute; width: 28px; height: 28px; margin: -14px; border: 7px solid transparent; border-radius: 50%; background: white content-box; cursor: nwse-resize; }
+#frame i[data-x="1"] { left: 100%; }
+#frame i[data-y="1"] { top: 100%; }
+#frame i:is([data-x="1"][data-y="-1"], [data-x="-1"][data-y="1"]) { cursor: nesw-resize; }
 #about { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
 #name { font-size: 22px; line-height: 1.3; }
 #riddles { list-style: none; }
@@ -32,8 +38,10 @@ dialog[open] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 460
 #riddles span { display: block; color: var(--green); }
 #themes { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 #themes button { color: var(--accent); }
-#bar { display: flex; gap: 10px; margin-top: auto; }
-#bar button { min-width: 54px; height: 48px; border-radius: 14px; background: var(--page); }
+#bar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
+#bar button { min-width: 54px; height: 48px; padding: 0 16px; border-radius: 14px; background: var(--page); }
+#bar #cut { margin-left: auto; color: var(--accent); }
+#bar #delete { color: var(--red); }
 
 @media (max-width: 900px) {
     body { padding: 15px; }
@@ -48,7 +56,7 @@ dialog[open] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 460
 </head>
 <body>
 <h1>База карт</h1>
-<small>Под картой две оценки от 1 до 10: насколько интересно ею играть и насколько неочевидны ассоциации. Нажмите на карту, чтобы прочитать описание и загадки</small>
+<small>Под картой две оценки от 1 до 10: насколько интересно ею играть и насколько неочевидны ассоциации. Нажмите на карту, чтобы прочитать описание и загадки, обрезать или удалить её. В первый раз браузер попросит выбрать папку tumana</small>
 <nav>
     <select id="deck" aria-label="Колода"></select>
     <select id="theme" aria-label="Тема"></select>
@@ -58,7 +66,10 @@ dialog[open] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 460
 </nav>
 <div id="grid"></div>
 <dialog>
-    <img id="big" alt=""/>
+    <div id="stage">
+        <img id="big" alt=""/>
+        <div id="frame" hidden><i data-x="-1" data-y="-1"></i><i data-x="1" data-y="-1"></i><i data-x="-1" data-y="1"></i><i data-x="1" data-y="1"></i></div>
+    </div>
     <div id="about">
         <p id="name"></p>
         <a id="link" target="_blank" rel="noopener"><small id="artist"></small></a>
@@ -71,18 +82,21 @@ dialog[open] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 460
             <button id="prev" aria-label="Назад">←</button>
             <button id="next" aria-label="Вперёд">→</button>
             <button id="close" aria-label="Закрыть">✕</button>
+            <button id="cut"></button>
+            <button id="delete">Удалить</button>
         </div>
     </div>
 </dialog>
 <script src="cards.js"></script>
 <script src="../decks.js"></script>
+<script src="../data.js"></script>
 <script>
 const get = id => document.getElementById(id);
 const dialog = document.querySelector('dialog');
 const filters = document.querySelectorAll('select, input');
 let list, here;
 
-const url = q => `../cards/${q.n}.jpg`;
+const url = q => `../cards/${q.n}.jpg?${q.time || ''}`; // time — когда обрезали: иначе браузер покажет прежнюю картинку
 const getScore = q => q.interest + q.depth;
 const getText = q => [q.n, q.title, q.artist, q.text, ...q.riddles.flat(), ...q.themes].join(' ').toLowerCase();
 
@@ -93,13 +107,14 @@ const setOptions = (id, all, options) =>
     get(id).innerHTML = `<option value="">${all}</option>` + options.map(([value, name, count]) => `<option value="${value}">${name}, ${count}</option>`).join('');
 
 setOptions('deck', 'Вся база', decks.map(q => [q.id, q.ru, q.cards.length]));
+get('deck').options[0].insertAdjacentHTML('afterend', '<option value="uncut">Не обрезаны</option>');
 setOptions('theme', 'Все темы', Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)).map(([name, count]) => [name, name, count]));
 
 function setGrid() {
     const deck = decks.find(q => q.id === get('deck').value);
     const theme = get('theme').value;
     const words = get('search').value.toLowerCase().split(' ');
-    list = base.filter(q => (!deck || deck.cards.includes(q.n)) && (!theme || q.themes.includes(theme)) && words.every(w => getText(q).includes(w)));
+    list = base.filter(q => (!deck || deck.cards.includes(q.n)) && (!isUncut() || q.uncut) && (!theme || q.themes.includes(theme)) && words.every(w => getText(q).includes(w)));
     if (get('sort').value) list.sort((a, b) => getScore(b) - getScore(a));
     get('grid').innerHTML = list.map((q, i) => `
         <button data-i="${i}"><img src="${url(q)}" alt="" loading="lazy"/>${q.n}<br/><small>${q.title}<br/>${q.interest} и ${q.depth}</small></button>`).join('');
@@ -119,8 +134,10 @@ function show(i) {
     get('riddles').innerHTML = q.riddles.map(([clue, note]) => `<li><span>${clue}</span>${note}</li>`).join('');
     get('themes').innerHTML = q.themes.map(w => `<button>${w}</button>`).join('');
     get('scores').textContent = `Интересно играть: ${q.interest} из 10. Неочевидные ассоциации: ${q.depth} из 10`;
-    get('decks').textContent = 'Колоды: ' + decks.filter(w => w.cards.includes(q.n)).map(w => w.ru).join(', ');
+    get('decks').textContent = 'Колоды: ' + decks.filter(w => w.cards.includes(q.n)).map(w => w.ru).join(', ')
+        + puzzles.filter(w => w.cards[0] === q.n).map(w => `. Вместе с картой удалится задачка «${w.ru[0]}»`).join('');
     get('about').scrollTop = 0;
+    setCrop(null);
     if (!dialog.open) dialog.showModal();
 }
 
@@ -140,10 +157,145 @@ get('copy').onclick = async () => {
     setTimeout(setCopy, 1000);
 };
 get('prev').onclick = () => show(here - 1);
-get('next').onclick = get('big').onclick = () => show(here + 1);
-get('close').onclick = () => dialog.close();
+get('next').onclick = () => show(here + 1);
+get('big').onclick = () => crop || show(here + 1);
+
+// Рамка обрезки: 2 к 3, как карты в игре
+
+const RATIO = 1.5; // высота к ширине
+const MIN_WIDTH = 200;
+let crop = null; // {x, y, w} в точках картинки, null — не обрезаем
+
+// Во сколько раз картинка на экране больше настоящей
+const getScale = () => Math.min(get('stage').clientWidth / get('big').naturalWidth, get('stage').clientHeight / get('big').naturalHeight);
+
+const setCrop = value => {
+    crop = value;
+    get('frame').hidden = !crop;
+    get('cut').textContent = crop ? 'Применить' : 'Обрезать';
+    if (!crop) return;
+    const {naturalWidth, naturalHeight} = get('big');
+    const {clientWidth, clientHeight} = get('stage');
+    const scale = getScale();
+    Object.assign(get('frame').style, {
+        left: `${(clientWidth - naturalWidth * scale) / 2 + crop.x * scale}px`,
+        top: `${(clientHeight - naturalHeight * scale) / 2 + crop.y * scale}px`,
+        width: `${crop.w * scale}px`,
+        height: `${crop.w * RATIO * scale}px`
+    });
+};
+
+// Самая большая рамка посередине
+const startCrop = () => {
+    const {naturalWidth, naturalHeight} = get('big');
+    const w = Math.min(naturalWidth, naturalHeight / RATIO);
+    setCrop({x: (naturalWidth - w) / 2, y: (naturalHeight - w * RATIO) / 2, w});
+};
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+// За середину рамка двигается, за угол меняет размер, а противоположный угол стоит на месте
+get('frame').onpointerdown = e => {
+    const {x, y, w} = crop;
+    const {naturalWidth, naturalHeight} = get('big');
+    const h = w * RATIO;
+    const side = e.target.dataset;
+    get('frame').setPointerCapture(e.pointerId);
+    get('frame').onpointermove = move => {
+        const dx = (move.clientX - e.clientX) / getScale();
+        const dy = (move.clientY - e.clientY) / getScale();
+        if (!side.x) return setCrop({x: clamp(x + dx, 0, naturalWidth - w), y: clamp(y + dy, 0, naturalHeight - h), w});
+        const right = side.x > 0;
+        const down = side.y > 0;
+        const max = Math.min(right ? naturalWidth - x : x + w, (down ? naturalHeight - y : y + h) / RATIO);
+        const width = clamp(w + Math.max(dx * side.x, dy * side.y / RATIO), MIN_WIDTH, max);
+        setCrop({x: right ? x : x + w - width, y: down ? y : y + h - width * RATIO, w: width});
+    };
+};
+get('frame').onpointerup = get('frame').onpointercancel = () => get('frame').onpointermove = null;
+get('close').onclick = () => crop ? setCrop(null) : dialog.close();
+onresize = () => setCrop(crop);
+
+// Отбор «Не обрезаны»: чтобы узнать пропорции, браузер один раз открывает все картинки. Рамка в нём видна сразу
+
+const isUncut = () => get('deck').value === 'uncut';
+
+const findUncut = () => Promise.all(base.map(q => new Promise(resolve => {
+    const image = new Image();
+    image.onload = image.onerror = () => resolve(q.uncut = Math.abs(image.naturalHeight - image.naturalWidth * RATIO) > 1);
+    image.src = url(q);
+})));
+
+get('deck').oninput = async () => {
+    if (isUncut()) await findUncut();
+    setGrid();
+};
+get('big').onload = () => isUncut() && startCrop();
+
+// Изменение файлов
+
+let folder; // папка проекта: браузер просит выбрать её один раз, пока открыта страница
+
+const change = async (dir, name, edit) => {
+    const handle = await dir.getFileHandle(name);
+    const data = await edit(await handle.getFile());
+    const writer = await handle.createWritable();
+    await writer.write(data);
+    await writer.close();
+};
+const changeText = (dir, name, edit) => change(dir, name, async file => edit(await file.text()));
+
+// Пока файлы меняются, окно не отвечает
+const run = async action => {
+    dialog.inert = true;
+    try {
+        folder ||= await showDirectoryPicker({id: 'tumana', mode: 'readwrite'});
+        await action(await folder.getDirectoryHandle('cards'));
+    } catch (e) {
+        folder = null;
+        alert(`Не получилось: ${e.message}\n\nНужно выбрать папку tumana и разрешить её менять. Это умеют Chrome и Яндекс Браузер`);
+    }
+    dialog.inert = false;
+};
+
+// Если карта ушла из отбора, на её месте уже следующая
+const update = () => {
+    setGrid();
+    list.length ? show(here) : dialog.close();
+};
+
+get('cut').onclick = () => crop ? run(async cards => {
+    const q = list[here];
+    const [x, y, w, h] = [crop.x, crop.y, crop.w, crop.w * RATIO].map(Math.round);
+    await change(cards, `${q.n}.jpg`, async file => {
+        const canvas = new OffscreenCanvas(w, h);
+        canvas.getContext('2d').drawImage(await createImageBitmap(file), -x, -y);
+        return canvas.convertToBlob({type: 'image/jpeg', quality: .9});
+    });
+    q.time = Date.now();
+    q.uncut = false;
+    update();
+}) : startCrop();
+
+// Вместе с картой удаляются описание и её номер в колодах и задачках
+get('delete').onclick = () => run(async cards => {
+    const q = list[here];
+    const {n} = q;
+    await changeText(folder, 'decks.js', text => text.replace(new RegExp(`\\b${n}, |, ${n}\\b`, 'g'), ''));
+    // Задачка пропадает, если карта в ней загадана (первая) или остаётся меньше трёх карт
+    await changeText(folder, 'data.js', text => text
+        .replace(new RegExp(`(\\{cards: \\[[^\\]]*), ${n}\\b`, 'g'), '$1')
+        .replace(new RegExp(`^ *\\{cards: \\[(${n}, .*|\\d+(, \\d+)?\\].*)\\n`, 'gm'), ''));
+    // Описание — после колод и задачек: если что-то сорвётся, карта останется в списке и её можно удалить ещё раз
+    await changeText(await folder.getDirectoryHandle('base'), 'cards.js', text => text
+        .replace(new RegExp(`(, )?\\{\\n    "n": ${n},[^]*?\\n\\}`), '').replace('[, {', '[{'));
+    await cards.removeEntry(`${n}.jpg`);
+    base.splice(base.indexOf(q), 1);
+    update();
+});
+
 document.onkeydown = e => {
-    if (!dialog.open) return;
+    if (!dialog.open || dialog.inert) return;
     if (e.key === 'ArrowLeft') show(here - 1);
     if (e.key === 'ArrowRight') show(here + 1);
 };
