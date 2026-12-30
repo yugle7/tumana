@@ -252,8 +252,7 @@ nav.row {
 }
 
 .back { background: #2f7f6b url("back.svg") center / cover; }
-.lobby :is(.back, .face) { display: block; aspect-ratio: 8 / 9; border-radius: 10px; }
-.face { background: url("players.jpg") 0 0 / 300% 400%; }
+.face { display: block; aspect-ratio: 8 / 9; background: url("players.jpg") 0 0 / 300% 400%; }
 
 /* Карты лежат чуть вразнобой, но друг друга не касаются */
 .card, .cards > .back, .lobby li { --tilt: 1deg; rotate: var(--tilt); }
@@ -326,11 +325,11 @@ nav.row {
     rotate: -18deg;
 }
 
-/* До игры — карты на столе, у каждого места свой цвет */
-.lobby { grid-template-columns: repeat(5, 1fr); gap: 14px 10px; }
+/* До игры — персонажи. Свободные в тумане: бледные и одного цвета */
 .lobby li { min-width: 0; text-align: center; }
-.lobby span { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lobby .new { animation: flip .6s; }
+.free { background-blend-mode: luminosity; opacity: .55; }
 
 @keyframes flip { from { transform: perspective(600px) rotateY(90deg); } }
 

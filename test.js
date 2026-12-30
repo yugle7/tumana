@@ -294,8 +294,8 @@ test('цвет занят — достаётся следующий свобод
     const {color} = get('b');
     call('b', 'leave');
     equal([enter('n', color).color, enter('b', color).color], [4, color]);
-    equal(enter('m', 9).color, 9);
-    equal(enter('k', 9).color, 5);
+    equal(enter('m', 11).color, 11);
+    equal(enter('k', 11).color, 5);
     equal(enter('b', 8).color, 8);
 });
 
@@ -343,11 +343,11 @@ test('все карты задачек есть в cards/', () => {
     puzzles.forEach(q => q.cards.forEach(n => ok(fs.existsSync(`${__dirname}/cards/${n}.jpg`), n)));
 });
 
-test('больше десяти не войдёт', () => {
+test('больше двенадцати не войдёт', () => {
     begin('ab', {}, 84);
-    [...'cdefghij'].forEach(enter);
-    equal(room.players.length, 10);
-    equal(enter('k'), undefined);
+    [...'cdefghijkl'].forEach(enter);
+    equal(room.players.length, 12);
+    equal(enter('m'), undefined);
 });
 
 test('партии до конца, колода впритык: карты не теряются и не двоятся, в руках их всегда поровну', () => {

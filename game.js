@@ -4,7 +4,7 @@
 // Время — в секундах по часам сервера. Кто первым заметил, что оно вышло, тот и ведёт игру дальше (tick).
 
 const MIN_PLAYERS = 3;
-const MAX_PLAYERS = 10;
+const MAX_PLAYERS = 12;
 const MIN_SIZE = 3;
 const MAX_DECK = 200; // больше за игру не понадобится, а комната останется лёгкой
 const SCORE_TIME = 40;

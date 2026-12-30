@@ -153,7 +153,7 @@ let puzzle = null;                 // открытая задачка: {index, c
 // Генераторы HTML
 
 // Одинаково хорошо видны на светлом и на тёмном
-const COLORS = ['#d53d3a', '#d3690c', '#af8809', '#769729', '#2c965d', '#199693', '#158dc7', '#556ad8', '#9256cc', '#d44f93'];
+const COLORS = ['#d3690c', '#d44f93', '#9256cc', '#98674c', '#556ad8', '#2c965d', '#af8809', '#d53d3a', '#199693', '#a57fb1', '#158dc7', '#769729'];
 
 const escapeHtml = text => text.replace(/[&<>"]/g, q => `&#${q.charCodeAt(0)};`);
 const iconHtml = (id, color) => `<svg class="${color}"><use href="sprite.svg#${id}"></use></svg>`;
@@ -208,21 +208,14 @@ const getReasons = player => {
 // Создатель комнаты может удалить любого, кроме себя: нажать на него
 const onKick = player => me === getHost(room) && player !== me && !player.gone ? `onclick="toKick(${room.players.indexOf(player)})"` : '';
 
-// Место карточки игрока в players.jpg: там 12 картинок, 3 в ряд
-function getFace(player) {
-    const i = (+room.id + +player.color) % 12;
-    return `${i % 3 * 50}% ${Math.floor(i / 3) * 100 / 3}%`;
-}
-
-// До игры на столе места всех цветов. Свободное лежит рубашкой вверх: нажал — пересел, и карта переворачивается
+// До игры на столе все персонажи из players.jpg: 12 картинок, 3 в ряд, у каждого свой цвет.
+// Свободный — в тумане: нажал — и теперь он твой
 const seatHtml = (color, i) => {
     const player = room.players.find(q => q.color === i);
-    if (!player) return `<li><button class="back" style="background-color: ${color}" onclick="toSeat(${i})" aria-label="${S.color} ${i + 1}"></button><span>&nbsp;</span></li>`;
-    const isNew = !playersList.children[i]?.querySelector('.face');
-    return `<li ${onKick(player)}>
-        <div class="face ${isNew ? 'new' : ''}" style="background-position: ${getFace(player)}"></div>
-        ${nameHtml(player)}
-    </li>`;
+    const style = `background-color: ${color}; background-position: ${i % 3 * 50}% ${Math.floor(i / 3) * 100 / 3}%`;
+    if (!player) return `<li><button class="face free" style="${style}" onclick="toSeat(${i})" aria-label="${S.color} ${i + 1}"></button><span>&nbsp;</span></li>`;
+    const isNew = playersList.children[i]?.querySelector('.free');
+    return `<li ${onKick(player)}><div class="face ${isNew ? 'new' : ''}" style="${style}"></div>${nameHtml(player)}</li>`;
 }
 
 // В игре линия под строкой — дорожка до победы, новые очки на ней ярче. Кого ждём, тот бледный.
