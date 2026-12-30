@@ -489,16 +489,12 @@ const setRoom = () => {
     nextButton.textContent = getNextText();
 }
 
-let crownedIn; // в каком раунде корона уже нарисована
-
 const setPlayers = () => {
     const {phase, players} = room;
-    const round = phase === 'end' ? phase : room.round;
     const seated = playersList.querySelectorAll('.face').length; // чьи карты уже открыты
     const seats = Math.min(getCapacity(room), Math.max(MIN_PLAYERS, players.length + 1));
     const places = phase === 'end' ? [...players].sort((a, b) => b.score - a.score) : players;
-    playersList.className = `players ${phase} ${round === crownedIn ? '' : 'passed'}`;
-    crownedIn = round;
+    playersList.className = `players ${phase}`;
     playersList.innerHTML = (phase === 'lobby'
         ? [...Array(seats)].map((_, i) => seatHtml(players[i], i >= seated))
         : places.map(playerHtml)).join('');

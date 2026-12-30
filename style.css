@@ -312,26 +312,22 @@ nav.row {
 
 .players span { overflow-wrap: anywhere; }
 
-/* Корона надета набекрень на первую букву имени. Перешла к другому — рисуется заново */
+/* Корона нахлобучена набекрень на первую букву имени: закрывает её верх, а под ней узкий просвет */
 .player { position: relative; }
 
 .crown {
     position: absolute;
-    top: -12px;
+    z-index: 1;
+    top: -8px;
     left: -9px;
     width: 22px;
     height: 17px;
     padding: 0;
+    fill: var(--bg);
     stroke: var(--yellow);
     stroke-width: 2.6;
-    rotate: -14deg;
-}
-
-.passed .crown { animation: draw .7s ease-in-out; }
-
-@keyframes draw {
-    from { stroke-dasharray: 1; stroke-dashoffset: 1; }
-    to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+    filter: drop-shadow(1px 2.5px var(--bg));
+    rotate: -18deg;
 }
 
 /* До игры — карты на столе */
