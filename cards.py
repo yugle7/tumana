@@ -36,7 +36,7 @@ DECKS = [
     ('fair', 'Ярмарка чудес', 'Fair of wonders', range(501, 601)),
     ('kids', 'Детская', 'For children', range(601, 701)),
     ('magic', 'Волшебный лес', 'Enchanted forest', range(701, 801)),
-    ('adult', 'Взрослая 18+', 'For adults 18+', ADULT),
+    ('adult', 'Эротика', 'Erotica', ADULT),
 ]
 
 ROOT = Path(__file__).parent

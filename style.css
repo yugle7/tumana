@@ -343,21 +343,8 @@ nav.row {
 /* Колоды: видны выбранные, по нажатию раскрываются все. Не выбрана ни одна — подсвечена кнопка «все» */
 #deck-block { margin-top: 20px; }
 
-summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    list-style: none;
-    cursor: pointer;
-}
-
+summary { padding: 10px 0; list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
-summary svg { padding: 17px; margin-right: -17px; rotate: 90deg; }
-[open] > summary svg { rotate: -90deg; }
-
-#chosen { width: 100%; }
-[open] #chosen { display: none; }
 
 #deck-words { display: flex; flex-wrap: wrap; gap: 0 18px; }
 #deck-words :is(label, button) { position: relative; padding: 6px 0; color: gray; cursor: pointer; }
