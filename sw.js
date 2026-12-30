@@ -2,12 +2,13 @@ importScripts("data.js"); // отсюда puzzles и DECK
 
 const APP_PREFIX = "tumana_";
 const VERSION = "1.0.0";
-const CACHE_NAME = `${APP_PREFIX}${VERSION}_${DECK}`; // у новой колоды картинки другие, а имена те же
+const CACHE_NAME = `${APP_PREFIX}${VERSION}_${DECK}`; // у новых картинок имена могут быть прежние
 
 const URLS = [
     "./",
     "style.css",
     "data.js",
+    "decks.js",
     "qr.js",
     "game.js",
     "script.js",

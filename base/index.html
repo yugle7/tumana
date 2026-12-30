@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Туманка: база карт</title>
+<style>
+:root { color-scheme: light dark; --page: light-dark(#e6e4e0, #1d1e1f); --bg: light-dark(#f7f6f4, #2a2b2c); --text: light-dark(#4d5156, #c0c1c2); --gray: light-dark(#6f7072, #98999b); --green: light-dark(#2f8a6a, #5bbf9a); --accent: light-dark(#6169c9, #d4b45f); }
+* { margin: 0; padding: 0; box-sizing: border-box; border: none; outline: none; font: 400 18px/1.5 system-ui, sans-serif; color: var(--text); -webkit-tap-highlight-color: transparent; }
+body { max-width: 1400px; margin: 0 auto; padding: 30px; background: var(--page); }
+h1 { font-size: 30px; }
+small { font-size: 14px; color: var(--gray); }
+button { background: none; cursor: pointer; }
+:focus-visible { box-shadow: 0 0 0 3px var(--accent); border-radius: 12px; }
+
+nav { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px -10px 20px; padding: 10px; background: var(--page); }
+nav > * { height: 44px; padding: 0 14px; border-radius: 14px; background: var(--bg); }
+nav select { max-width: 250px; }
+#search { flex: 1; min-width: 180px; }
+
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 16px; align-items: start; }
+#grid button { text-align: center; line-height: 1.3; }
+#grid img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; margin-bottom: 6px; border-radius: 12px; background: var(--bg); }
+
+dialog { width: 100%; max-width: none; height: 100dvh; max-height: none; padding: 20px; background: var(--bg); }
+dialog[open] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 460px; gap: 30px; }
+#big { width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
+#about { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+#name { font-size: 22px; line-height: 1.3; }
+#riddles { list-style: none; }
+#riddles li { margin-bottom: 10px; }
+#riddles span { display: block; color: var(--green); }
+#themes { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+#themes button { color: var(--accent); }
+#bar { display: flex; gap: 10px; margin-top: auto; }
+#bar button { min-width: 54px; height: 48px; border-radius: 14px; background: var(--page); }
+
+@media (max-width: 900px) {
+    body { padding: 15px; }
+    nav { position: static; }
+    nav > * { flex: 1; max-width: none !important; }
+    #search { flex-basis: 100%; }
+    #grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 18px 12px; }
+    dialog { padding: 12px; }
+    dialog[open] { grid-template: 45dvh minmax(0, 1fr) / minmax(0, 1fr); gap: 12px; }
+}
+</style>
+</head>
+<body>
+<h1>База карт</h1>
+<small>Под картой две оценки от 1 до 10: насколько интересно ею играть и насколько неочевидны ассоциации. Нажмите на карту, чтобы прочитать описание и загадки</small>
+<nav>
+    <select id="deck" aria-label="Колода"></select>
+    <select id="theme" aria-label="Тема"></select>
+    <select id="sort" aria-label="Порядок"><option value="">По номерам</option><option value="best">Сначала интересные</option></select>
+    <input id="search" type="search" placeholder="Поиск по описаниям и загадкам" aria-label="Поиск"/>
+    <button id="copy"></button>
+</nav>
+<div id="grid"></div>
+<dialog>
+    <img id="big" alt=""/>
+    <div id="about">
+        <p id="name"></p>
+        <a id="link" target="_blank" rel="noopener"><small id="artist"></small></a>
+        <p id="text"></p>
+        <ul id="riddles"></ul>
+        <p id="themes"></p>
+        <small id="scores"></small>
+        <small id="decks"></small>
+        <div id="bar">
+            <button id="prev" aria-label="Назад">←</button>
+            <button id="next" aria-label="Вперёд">→</button>
+            <button id="close" aria-label="Закрыть">✕</button>
+        </div>
+    </div>
+</dialog>
+<script src="cards.js"></script>
+<script src="../decks.js"></script>
+<script>
+const get = id => document.getElementById(id);
+const dialog = document.querySelector('dialog');
+const filters = document.querySelectorAll('select, input');
+let list, here;
+
+const url = q => `../cards/${q.n}.jpg`;
+const getScore = q => q.interest + q.depth;
+const getText = q => [q.n, q.title, q.artist, q.text, ...q.riddles.flat(), ...q.themes].join(' ').toLowerCase();
+
+const counts = {};
+base.flatMap(q => q.themes).forEach(q => counts[q] = (counts[q] || 0) + 1);
+
+const setOptions = (id, all, options) =>
+    get(id).innerHTML = `<option value="">${all}</option>` + options.map(([value, name, count]) => `<option value="${value}">${name}, ${count}</option>`).join('');
+
+setOptions('deck', 'Вся база', decks.map(q => [q.id, q.ru, q.cards.length]));
+setOptions('theme', 'Все темы', Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)).map(([name, count]) => [name, name, count]));
+
+function setGrid() {
+    const deck = decks.find(q => q.id === get('deck').value);
+    const theme = get('theme').value;
+    const words = get('search').value.toLowerCase().split(' ');
+    list = base.filter(q => (!deck || deck.cards.includes(q.n)) && (!theme || q.themes.includes(theme)) && words.every(w => getText(q).includes(w)));
+    if (get('sort').value) list.sort((a, b) => getScore(b) - getScore(a));
+    get('grid').innerHTML = list.map((q, i) => `
+        <button data-i="${i}"><img src="${url(q)}" alt="" loading="lazy"/>${q.n}<br/><small>${q.title}<br/>${q.interest} и ${q.depth}</small></button>`).join('');
+    setCopy();
+}
+
+const setCopy = () => get('copy').textContent = `Скопировать номера: ${list.length}`;
+
+function show(i) {
+    here = (i + list.length) % list.length;
+    const q = list[here];
+    get('big').src = url(q);
+    get('name').textContent = `${q.n}. ${q.title}`;
+    get('artist').textContent = [q.artist, q.year].filter(Boolean).join(', ') || 'Источник';
+    get('link').href = q.link;
+    get('text').textContent = q.text;
+    get('riddles').innerHTML = q.riddles.map(([clue, note]) => `<li><span>${clue}</span>${note}</li>`).join('');
+    get('themes').innerHTML = q.themes.map(w => `<button>${w}</button>`).join('');
+    get('scores').textContent = `Интересно играть: ${q.interest} из 10. Неочевидные ассоциации: ${q.depth} из 10`;
+    get('decks').textContent = 'Колоды: ' + decks.filter(w => w.cards.includes(q.n)).map(w => w.ru).join(', ');
+    get('about').scrollTop = 0;
+    if (!dialog.open) dialog.showModal();
+}
+
+filters.forEach(q => q.oninput = setGrid);
+get('grid').onclick = e => { const button = e.target.closest('button'); if (button) show(+button.dataset.i); };
+get('themes').onclick = e => {
+    if (e.target.localName !== 'button') return;
+    filters.forEach(q => q.value = '');
+    get('theme').value = e.target.textContent;
+    dialog.close();
+    setGrid();
+    scrollTo(0, 0);
+};
+get('copy').onclick = async () => {
+    await navigator.clipboard.writeText(list.map(q => q.n).join(', '));
+    get('copy').textContent = 'Скопировано';
+    setTimeout(setCopy, 1000);
+};
+get('prev').onclick = () => show(here - 1);
+get('next').onclick = get('big').onclick = () => show(here + 1);
+get('close').onclick = () => dialog.close();
+document.onkeydown = e => {
+    if (!dialog.open) return;
+    if (e.key === 'ArrowLeft') show(here - 1);
+    if (e.key === 'ArrowRight') show(here + 1);
+};
+setGrid();
+</script>
+</body>
+</html>

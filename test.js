@@ -4,7 +4,7 @@ const vm = require('vm');
 const test = require('node:test');
 const {deepStrictEqual: equal, ok} = require('assert');
 
-vm.runInThisContext(fs.readFileSync(__dirname + '/game.js', 'utf8'));
+['game.js', 'decks.js'].forEach(q => vm.runInThisContext(fs.readFileSync(`${__dirname}/${q}`, 'utf8')));
 
 let room;
 let now;
@@ -21,11 +21,11 @@ const call = (key, action, data = {}) => {
 }
 const get = key => room.players.find(q => q.key === key);
 const enter = key => call(key, 'join', {name: key});
-const begin = (keys = 'abcd', settings = {}, cards = 40) => {
+const begin = (keys = 'abcd', settings = {}, count = 40) => {
     now = 1000;
-    room = newRoom('12345', cards);
+    room = newRoom('12345', count);
     [...keys].forEach(enter);
-    call('a', 'start', {limit: 30, think: 120, time: 60, size: 6, ...settings});
+    call('a', 'start', {deck: deck(count), limit: 30, think: 120, time: 60, size: 6, ...settings});
     leader = keys[room.leader];
     others = [...keys].filter(q => q !== leader);
 }
@@ -276,6 +276,19 @@ test('создатель убирает игрока', () => {
     ok(get('b').gone);
     call('a', 'leave');
     equal(getHost(room).key, 'c');
+});
+
+test('раздаются карты выбранной колоды', () => {
+    const {cards} = decks.at(-1);
+    begin('abcd', {deck: cards});
+    equal([room.cards, allCards()], [cards.length, cards]);
+});
+
+test('в каждой колоде карт на десятерых, они не повторяются и есть в cards/', () => {
+    decks.forEach(({id, cards}) => {
+        ok(cards.length >= 70 && new Set(cards).size === cards.length, id);
+        cards.forEach(q => ok(fs.existsSync(`${__dirname}/cards/${q}.jpg`), `${id}: ${q}`));
+    });
 });
 
 test('больше десяти не войдёт', () => {

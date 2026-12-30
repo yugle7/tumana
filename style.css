@@ -111,7 +111,7 @@ button:disabled {
     opacity: 1;
 }
 
-input, textarea {
+input, textarea, select {
     width: 100%;
     padding: 9px 14px;
     background: var(--field);
@@ -125,7 +125,12 @@ textarea {
     resize: none;
 }
 
-input:focus, textarea:focus { border-color: var(--accent); }
+select {
+    appearance: none;
+    cursor: pointer;
+}
+
+:is(input, textarea, select):focus { border-color: var(--accent); }
 
 input[type="number"] {
     width: 100px;
@@ -140,15 +145,24 @@ input:disabled, textarea:disabled {
     opacity: 1;
 }
 
-/* Кнопка-значок внутри поля справа */
+/* Значок внутри поля справа */
 .field { position: relative; }
-.field input { padding-right: 50px; }
+.field :is(input, select) { padding-right: 50px; }
 
 .field button {
     position: absolute;
     right: 0;
     bottom: 0;
     line-height: 0;
+}
+
+select + svg {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    padding: 17px;
+    rotate: 90deg;
+    pointer-events: none;
 }
 
 /* Поле заполнено */
@@ -208,9 +222,7 @@ nav.row {
     margin: -20px -13px -10px 0;
 }
 
-/* Задачки: по краям стрелки, посередине счёт */
-#puzzle nav { margin-left: -13px; justify-content: space-between; }
-#puzzle nav > * { margin: 0; }
+/* Задачка решена — пора к следующей */
 #puzzle-skip.active svg { stroke: var(--accent); }
 
 .tabs { display: flex; margin-bottom: 20px; }
@@ -292,7 +304,7 @@ nav.row {
 
 /* Игроки: в --own цвет игрока */
 
-#players span { overflow-wrap: anywhere; }
+.players span { overflow-wrap: anywhere; }
 
 .crown {
     width: 20px;
@@ -311,7 +323,7 @@ nav.row {
 @keyframes flip { from { transform: perspective(600px) rotateY(90deg); } }
 
 /* В игре — строки, линия под строкой показывает, сколько осталось до победы */
-#players:not(.lobby) li {
+.players:not(.lobby) li {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -319,7 +331,7 @@ nav.row {
     padding: 5px 0;
 }
 
-#players:not(.lobby) li::after {
+.players:not(.lobby) li::after {
     --tone: color-mix(in srgb, var(--own) var(--force, 75%), var(--bg));
     content: "";
     order: 1;
@@ -330,15 +342,15 @@ nav.row {
 }
 
 /* Кого ждём, тот бледный, а кто вышел или опоздал — серый */
-#players .waited span { opacity: .6; }
-#players .fade { filter: grayscale(1); }
+.players .waited span { opacity: .6; }
+.players .fade { filter: grayscale(1); }
 :not(.score) > .waited { --force: 30%; }
 
-#players :is(i, b) { margin-left: auto; }
-#players i { color: gray; }
-#players i + b { margin-left: 10px; }
-#players b { font-size: 22px; line-height: 29px; color: var(--own); }
-#players small { order: 2; width: 100%; }
+.players :is(i, b) { margin-left: auto; }
+.players i { color: gray; }
+.players i + b { margin-left: 10px; }
+.players b { font-size: 22px; line-height: 29px; color: var(--own); }
+.players small { order: 2; width: 100%; }
 
 #invite { display: block; margin: 0 auto; }
 #settings { margin-top: 30px; }

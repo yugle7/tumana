@@ -1,31 +1,39 @@
-// Карты лежат в cards/1.jpg … cards/<CARDS>.jpg, число обновляет cards.py
-const CARDS = 84;
-// Номер колоды, cards.py увеличивает его. С новой колодой сохранённые раунды и ответы на задачки сбрасываются
-const DECK = 1;
+// Увеличить, если под прежними номерами карт теперь другие картинки: сохранённые раунды и ответы на задачки сбросятся
+const DECK = 3;
 
 // Задачки для игры без сети: ассоциация и пояснение к ответу. Первая карта — загаданная, на экране карты
 // перемешиваются. После них идут раунды, сохранённые из игр с друзьями
 const puzzles = [
-    {cards: [28, 50, 67, 37, 19], ru: ["Кто-то не спит", "Уже ночь, а в доме горит свет"], en: ["Someone is still awake", "It is night, but the light is on in the house"]},
-    {cards: [73, 84, 60, 13, 23], ru: ["Большой брат", "Он всегда смотрит на тебя"], en: ["Big Brother", "He is always watching you"]},
-    {cards: [46, 30, 57, 82, 69], ru: ["Карьера", "Карьерная лестница"], en: ["Career", "The career ladder"]},
-    {cards: [79, 30, 9, 23, 49], ru: ["Осень", "Только у этого дерева листья порыжели"], en: ["Autumn", "Only this tree has turned russet"]},
-    {cards: [61, 64, 2, 81, 56], ru: ["Молчание", "Нем как рыба"], en: ["Silence", "Fish never say a word"]},
-    {cards: [34, 8, 35, 11, 9], ru: ["Отпусти", "Отпустишь нитку, и шарик улетит"], en: ["Let it go", "Let go of the string and the balloon flies away"]},
-    {cards: [76, 84, 16, 47, 71], ru: ["Затмение", "Шарик заслонил солнце"], en: ["Eclipse", "The balloon covers the sun"]},
-    {cards: [36, 62, 44, 21, 53], ru: ["Попутный ветер", "Он нужен парусу. Шарик ветер унесёт куда попало"], en: ["Fair wind", "A sail needs it. A balloon just drifts anywhere"]},
-    {cards: [2, 44, 16, 58, 20], ru: ["Сладкая вата", "Розовая и на палочке"], en: ["Candy floss", "Pink and on a stick"]},
-    {cards: [38, 5, 42, 27, 74], ru: ["Гипноз", "Смотри мне в глаза"], en: ["Hypnosis", "Look into my eyes"]},
-    {cards: [67, 4, 18, 39, 14], ru: ["Лестница в небо", "Только эта лестница дошла до луны"], en: ["Stairway to heaven", "Only this stairway reaches the moon"]},
-    {cards: [12, 54, 82, 1, 78], ru: ["Не в своей тарелке", "Рыба среди холмов, а не в воде"], en: ["Out of place", "A fish among the hills, not in water"]},
-    {cards: [63, 29, 48, 32, 75], ru: ["Домосед", "Его место — дома"], en: ["Homebody", "Home is where they stay"]},
-    {cards: [64, 59, 15, 8, 39], ru: ["Полнолуние", "Ночь и большая жёлтая луна"], en: ["Full moon", "Night and a big yellow moon"]},
-    {cards: [13, 3, 25, 47, 51], ru: ["Детство", "Воздушный шарик на верёвочке"], en: ["Childhood", "A balloon on a string"]},
-    {cards: [75, 24, 70, 22, 65], ru: ["Три желания", "Их исполняет золотая рыбка"], en: ["Three wishes", "The golden fish grants them"]},
-    {cards: [71, 22, 57, 43, 29], ru: ["Алые паруса", "Только у этой лодки парус красный"], en: ["Scarlet sails", "Only this boat has a red sail"]},
-    {cards: [51, 52, 45, 60, 77], ru: ["Корни", "Они есть у дерева"], en: ["Roots", "A tree has them"]},
-    {cards: [1, 66, 28, 72, 55], ru: ["Одиссей", "Долгий путь домой по морю"], en: ["Odysseus", "A long way home by sea"]},
-    {cards: [20, 43, 19, 31, 37], ru: ["Сбежал с праздника", "Шарик улетел один"], en: ["Left the party early", "The balloon flew off alone"]}
+    {cards: [6, 20, 54, 2, 22], ru: ["Понедельник", "Даже змея зевает во весь рот"], en: ["Monday", "Even the snake is yawning"]},
+    {cards: [44, 12, 89, 2, 81], ru: ["Знакомство с родителями", "К горному королю вышла вся родня до последнего тролля"], en: ["Meeting the parents", "The Mountain King’s whole family has come out, down to the last troll"]},
+    {cards: [43, 77, 54, 13, 41], ru: ["Ночной перекус", "Глаза горят, живот круглый, а всё равно мало"], en: ["Midnight snack", "Eyes blazing, belly round, and still hungry"]},
+    {cards: [45, 89, 20, 58, 47], ru: ["Всемирная паутина", "Эти двое попались в неё целиком, как мы в телефон"], en: ["World Wide Web", "These two are completely caught in it, just like us in our phones"]},
+    {cards: [82, 24, 58, 43, 61], ru: ["Хороший хозяин собаку не выгонит", "Поэтому в такой ливень выгуливают божью коровку"], en: ["You would not take a dog out in this", "So they are walking a ladybird in the pouring rain"]},
+    {cards: [32, 91, 53, 41, 81], ru: ["Фонограмма", "Играют машины, живых музыкантов нет"], en: ["Playback", "Machines are playing, there is not a single live musician"]},
+    {cards: [77, 78, 98, 43, 52], ru: ["Вегетарианец", "Он весь из овощей и фруктов, а сосед из рыбы"], en: ["Vegetarian", "He is all fruit and vegetables, while his neighbour is all fish"]},
+    {cards: [81, 19, 32, 52, 84], ru: ["Современное искусство", "Критики в восторге, хотя на холсте просто пятна"], en: ["Modern art", "The critics are thrilled, though there are only blots on the canvas"]},
+    {cards: [12, 44, 13, 53, 9], ru: ["Вызвали к начальнику", "Он огромный и ворчит, а ты стоишь и молчишь"], en: ["Called to the boss’s office", "He is huge and grumbling, and you just stand there"]},
+    {cards: [13, 2, 48, 43, 58], ru: ["Дедлайн", "Огромный, зубастый и уже совсем близко"], en: ["Deadline", "Huge, toothy and getting very close"]},
+    {cards: [47, 9, 22, 46, 24], ru: ["Ипотека", "Дом мечты уже виден, но дорога к нему долгая"], en: ["Mortgage", "You can see the dream house, but it is a long way up"]},
+    {cards: [19, 11, 7, 89, 2], ru: ["Это между нами", "Двое шепчутся, а солнце подслушивает"], en: ["Just between us", "Two people are whispering, and the sun is listening in"]},
+    {cards: [99, 48, 33, 22, 52], ru: ["Оптимист", "Масла на донышке, но ведь ещё осталось!"], en: ["Optimist", "Not much oil in the bottle, but there is still some left!"]},
+    {cards: [7, 16, 12, 46, 2], ru: ["Разница в возрасте", "Дедушка уже всё видел, а малыш только начинает"], en: ["Age gap", "Grandpa has seen it all, and the little one is just starting out"]},
+    {cards: [16, 7, 19, 2, 46], ru: ["Золотая свадьба", "Целая жизнь вместе, и всё ещё сидят рядышком"], en: ["Golden wedding", "A whole life together, and still side by side"]},
+    {cards: [84, 50, 78, 11, 16], ru: ["Нечего надеть", "А платье такое, что в дверь не пройдёт"], en: ["Nothing to wear", "Yet the dress is too wide for any door"]},
+    {cards: [58, 61, 42, 39, 22], ru: ["Опаздываю", "Шаг такой быстрый, что видна одна тень"], en: ["Running late", "Striding so fast that all you see is a shadow"]},
+    {cards: [61, 11, 50, 19, 46], ru: ["Копировать, вставить", "По дорожке идут пары в одинаковых шляпах"], en: ["Copy and paste", "Pairs in identical hats are walking down the path"]},
+    {cards: [89, 20, 2, 12, 45], ru: ["Личное пространство", "Места вокруг полно, а он подсел вплотную"], en: ["Personal space", "There is plenty of room, yet he sits right next to her"]},
+    {cards: [54, 37, 20, 43, 6], ru: ["Бессонница", "Три часа ночи, а глаза вот такие"], en: ["Insomnia", "Three in the morning, and eyes wide open"]},
+    {cards: [98, 50, 42, 39, 16], ru: ["Белая ворона", "Белая коза одна на весь тёмный двор"], en: ["The odd one out", "A white goat, all alone in a dark yard"]},
+    {cards: [76, 19, 48, 20, 52], ru: ["Голова в облаках", "В туче над морем проступает лицо"], en: ["Head in the clouds", "There is a face in the cloud above the sea"]},
+    {cards: [48, 7, 52, 99, 22], ru: ["Маленькая радость", "Летит чёрная беда, а ребёнок любуется одуванчиком"], en: ["Small pleasures", "Trouble is flying overhead, but the child is admiring a dandelion"]},
+    {cards: [46, 7, 42, 16, 12], ru: ["В надёжных руках", "Короли держат в ладонях целый городок"], en: ["In good hands", "The kings are holding a whole little town in their palms"]},
+    {cards: [41, 91, 82, 33, 81], ru: ["Вечер пятницы", "Медведь пляшет, и ему всё равно, кто смотрит"], en: ["Friday night", "The bear is dancing and does not care who is watching"]},
+    {cards: [9, 47, 11, 45, 12], ru: ["Забыли пароль?", "Дверь в гору есть, а как её открыть, неизвестно"], en: ["Forgot your password?", "There is a door into the mountain, but how do you open it?"]},
+    {cards: [22, 37, 6, 54, 24], ru: ["Жду доставку", "Стоит у окна и высматривает, не плывут ли"], en: ["Waiting for a delivery", "Standing at the window, watching for the boat"]},
+    {cards: [52, 99, 33, 78, 76], ru: ["Газировка", "Вся река в пузырях"], en: ["Sparkling water", "The whole river is full of bubbles"]},
+    {cards: [42, 39, 13, 58, 50], ru: ["Личный водитель", "Править не нужно, медведь сам знает дорогу"], en: ["Private driver", "No need to steer, the bear knows the way"]},
+    {cards: [24, 50, 84, 76, 9], ru: ["Ледяной приём", "Корабль зашёл во льды, и они его не отпустили"], en: ["A frosty reception", "The ship sailed into the ice, and the ice would not let go"]}
 ];
 
 const translations = {
@@ -36,6 +44,8 @@ const translations = {
         join: "Войти",
         create: "Создать комнату",
         puzzles: "Задачки без сети",
+        puzzle: "Задачка",
+        guessed: "Угадано",
         solve: "Загадана эта",
         guess: "Угадайте, какую карту загадали",
         right: "Верно!",
@@ -52,6 +62,7 @@ const translations = {
         copy: "Скопировать код",
         invite: "Позвать друзей",
         exit: "Выйти",
+        deck: "Колода",
         close: "Закрыть",
         prev: "Предыдущая карта",
         following: "Следующая карта",
@@ -115,6 +126,8 @@ const translations = {
         join: "Join",
         create: "Create a room",
         puzzles: "Offline puzzles",
+        puzzle: "Puzzle",
+        guessed: "Guessed",
         solve: "It is this one",
         guess: "Guess which card the clue is for",
         right: "Correct!",
@@ -131,6 +144,7 @@ const translations = {
         copy: "Copy the code",
         invite: "Invite friends",
         exit: "Leave",
+        deck: "Deck",
         close: "Close",
         prev: "Previous card",
         following: "Next card",

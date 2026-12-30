@@ -9,6 +9,7 @@ const MIN_SIZE = 3;
 const SCORE_TIME = 40;
 const MOVES = {play: 'card', vote: 'vote', score: 'ready'}; // чем игрок отвечает в каждой фазе
 
+// cards — сколько карт в колоде
 const newRoom = (id, cards) => ({
     id, cards, v: 0, phase: 'lobby', size: MIN_SIZE, players: [], leader: 0, round: 0, clue: '', note: '',
     table: [], deck: [], discard: [], deadline: null,
@@ -96,12 +97,14 @@ const put = (room, player, card) => {
     player.card = card;
 }
 
-// settings: limit — до скольки очков, think — секунд ведущему, time — секунд остальным, size — карт в руке
+// settings: deck — номера карт, limit — до скольки очков, think — секунд ведущему, time — секунд остальным, size — карт в руке
 const start = (room, settings, now) => {
-    const {cards, players} = room;
+    const {players} = room;
+    const {deck, size} = settings;
     Object.assign(room, settings, {
-        size: Math.min(settings.size, Math.floor(cards / players.length) - 1), // чтобы карт хватило всем
-        deck: shuffle([...Array(cards)].map((_, i) => i + 1)),
+        cards: deck.length,
+        size: Math.min(size, Math.floor(deck.length / players.length) - 1), // чтобы карт хватило всем
+        deck: shuffle(deck),
         discard: [],
         round: 0,
         leader: Math.floor(Math.random() * players.length)

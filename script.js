@@ -12,6 +12,7 @@ const setLanguage = () => {
     S = translations[language];
 
     document.title = S.title;
+    deckSelect.innerHTML = decks.map(q => `<option value="${q.id}">${q[language]}</option>`).join('');
     document.querySelectorAll('[data-i18n]').forEach(q => q.textContent = S[q.dataset.i18n]);
     document.querySelectorAll('[data-i18n-placeholder]').forEach(q => q.placeholder = S[q.dataset.i18nPlaceholder]);
     document.querySelectorAll('[data-i18n-aria-label]').forEach(q => q.setAttribute('aria-label', S[q.dataset.i18nAriaLabel]));
@@ -60,6 +61,7 @@ const hintText = $('hint');
 const lobby = $('lobby');
 const inviteButton = $('invite');
 const settings = $('settings');
+const deckSelect = $('deck');
 const settingInputs = settings.querySelectorAll('input');
 const deal = $('deal');
 const tabButtons = [$('table'), $('hand')];
@@ -71,6 +73,7 @@ const nextButton = $('next');
 
 const puzzlePage = $('puzzle');
 const puzzleExitButton = $('puzzle-exit');
+const puzzleNumber = $('puzzle-number');
 const puzzleScore = $('puzzle-score');
 const puzzleSkipButton = $('puzzle-skip');
 const puzzleClue = $('puzzle-clue');
@@ -224,6 +227,18 @@ const playerHtml = player => {
         ${inScore && player.gain ? `<i>+${+player.gain}</i>` : ''}
         <b>${+player.score}</b>
         ${inScore ? `<small>${getReasons(player)}</small>` : ''}
+    </li>`;
+}
+
+// Счёт в задачках — такая же строка, а дорожка длиной во все задачки
+const puzzleScoreHtml = () => {
+    const score = answers.filter(Boolean).length;
+    const gain = puzzle.chosen && puzzle.chosen === puzzle.right ? 1 : 0;
+    const getPart = q => `${q / getPuzzles().length * 100}%`;
+    return `<li style="--own: var(--green); --part: ${getPart(score)}; --old: ${getPart(score - gain)}">
+        <span style="color: var(--own)">${S.guessed}</span>
+        ${gain ? '<i>+1</i>' : ''}
+        <b>${score}</b>
     </li>`;
 }
 
@@ -476,7 +491,7 @@ const setPlayers = () => {
     const seated = playersList.querySelectorAll('.face').length; // чьи карты уже открыты
     const seats = Math.min(getCapacity(room), Math.max(MIN_PLAYERS, players.length + 1));
     const places = phase === 'end' ? [...players].sort((a, b) => b.score - a.score) : players;
-    playersList.className = phase;
+    playersList.className = `players ${phase}`;
     playersList.innerHTML = (phase === 'lobby'
         ? [...Array(seats)].map((_, i) => seatHtml(players[i], i >= seated))
         : places.map(playerHtml)).join('');
@@ -730,21 +745,24 @@ const toSolve = card => {
 }
 
 const setPuzzle = () => {
-    const {cards, clue, note, chosen, right} = puzzle;
+    const {index, cards, clue, note, chosen, right} = puzzle;
 
-    puzzleScore.textContent = `${answers.filter(Boolean).length} / ${answers.filter(q => q != null).length}`;
+    puzzleNumber.textContent = clue ? `${S.puzzle} ${index + 1}` : S.title;
     puzzleClue.textContent = clue || S.end;
     puzzleStatus.textContent = !clue ? S.solvedAll : !chosen ? S.guess : chosen === right ? S.right : S.wrong;
     puzzleCards.innerHTML = cards.map(puzzleCardHtml).join('');
     puzzleNote.textContent = chosen ? note : '';
+    puzzleScore.innerHTML = puzzleScoreHtml();
     puzzleSkipButton.classList.toggle('active', !!chosen);
+    puzzleSkipButton.hidden = !clue;
     puzzleRestartButton.hidden = !!clue;
 }
 
 toPuzzlesButton.onclick = () => toPuzzle(0);
 
-puzzleSkipButton.onclick = puzzleRestartButton.onclick = () => {
-    if (puzzle.clue) return toPuzzle(puzzle.index + 1);
+puzzleSkipButton.onclick = () => toPuzzle(puzzle.index + 1);
+
+puzzleRestartButton.onclick = () => {
     answers = [];
     save('answers', answers);
     toPuzzle(0);
@@ -765,11 +783,14 @@ const toEnter = async id => {
     if (res) res.room ? toJoin(res.room) : toMain(S.errors.room);
 }
 
+// Номера карт выбранной колоды
+const getDeck = () => decks[deckSelect.selectedIndex].cards;
+
 // Код новой комнаты — случайный, пока не попадётся свободный
 const toCreate = async () => {
     const id = String(Math.floor(10000 + Math.random() * 90000));
     const res = await send(id);
-    if (res) res.room ? toCreate() : toJoin(newRoom(id, CARDS));
+    if (res) res.room ? toCreate() : toJoin(newRoom(id, getDeck().length));
 }
 
 // Имя из одних пробелов — пустое
@@ -782,12 +803,12 @@ joinForm.onsubmit = e => {
 
 createButton.onclick = () => nameInput.reportValidity() && toCreate();
 
-// Настройки игры хранятся на телефоне создателя и попадают в комнату вместе с началом игры
+// Настройки игры хранятся на телефоне создателя и попадают в комнату вместе с началом игры. От колоды — только карты
 const getSettings = () => {
-    const res = {};
+    const res = {deck: deckSelect.value};
     settingInputs.forEach(q => res[q.id] = q.value = Math.max(q.min, Math.min(q.max, q.value)));
     save('settings', res);
-    return res;
+    return {...res, deck: getDeck()};
 }
 
 settings.onchange = getSettings;
@@ -866,6 +887,7 @@ window.onhashchange = () => location.reload();
     setMute(!!localStorage.getItem('mute'));
     nameInput.value = localStorage.getItem('name') || '';
     Object.entries(load('settings', {})).forEach(([id, value]) => $(id).value = value);
+    if (!deckSelect.value) deckSelect.selectedIndex = 0; // такой колоды больше нет
 
     const id = location.hash.slice(1);
     codeInput.value = id;
