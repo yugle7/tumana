@@ -208,8 +208,13 @@ nav.row {
     margin: -20px -13px -10px 0;
 }
 
-/* Раунд сыгран или задачка решена — пора к следующей */
-#forward:enabled svg, #puzzle-skip.active svg { stroke: var(--accent); }
+/* На узком экране значки теснее, чтобы влезли все */
+@media (max-width: 370px) {
+    nav svg { width: 40px; padding: 13px 8px; }
+}
+
+/* Раунд сыгран, задачка решена или игра на паузе — пора дальше */
+#forward:enabled svg, nav .active:enabled svg { stroke: var(--accent); }
 
 .tabs { display: flex; margin-bottom: 20px; }
 
@@ -530,6 +535,8 @@ summary::-webkit-details-marker { display: none; }
 }
 
 #tip.open > div { transform: none; }
+
+#tip-note { padding-top: 10px; }
 
 #close-tip {
     align-self: end;

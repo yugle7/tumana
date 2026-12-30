@@ -165,6 +165,19 @@ test('пауза, пока игроков меньше трёх', () => {
     equal(room.phase, 'end');
 });
 
+test('создатель ставит игру на паузу и продолжает, а входы и выходы её не снимают', () => {
+    begin();
+    now += 100;
+    call('a', 'pause', {stopped: true});
+    equal([room.phase, room.paused, room.deadline], ['clue', 20, null]);
+    now += 1000;
+    call('b', 'leave');
+    enter('b');
+    equal([room.phase, room.paused], ['clue', 20]);
+    call('a', 'pause', {stopped: false});
+    equal([room.phase, room.paused, room.deadline - now], ['clue', null, 20]);
+});
+
 test('загаданное на паузе уйдёт на стол, когда игра продолжится', () => {
     begin('abc');
     call(others[0], 'leave');

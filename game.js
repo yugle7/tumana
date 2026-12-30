@@ -3,7 +3,7 @@
 // Фазы: lobby → clue (ведущий загадывает) → play (остальные подкладывают) → vote (угадывают) → score → clue … → end.
 // Время — в секундах по часам сервера. Кто первым заметил, что оно вышло, тот и ведёт игру дальше (tick).
 
-const MIN_PLAYERS = 1;
+const MIN_PLAYERS = 3;
 const MAX_PLAYERS = 10;
 const MIN_SIZE = 3;
 const MAX_DECK = 200; // больше за игру не понадобится, а комната останется лёгкой
@@ -14,7 +14,8 @@ const MOVES = {play: 'card', vote: 'vote', score: 'ready'}; // чем игрок
 const newRoom = (id, cards) => ({
     id, cards, v: 0, phase: 'lobby', size: MIN_SIZE, players: [], leader: 0, round: 0, clue: '', note: '',
     table: [], deck: [], discard: [], deadline: null,
-    paused: null // сколько секунд оставалось, когда игроков стало меньше трёх
+    paused: null, // сколько секунд оставалось, когда игра встала: ушли игроки или остановил создатель
+    stopped: false // остановил создатель
 });
 
 const shuffle = cards => cards.map(q => [Math.random(), q]).sort(([a], [b]) => a - b).map(q => q[1]);
@@ -70,10 +71,10 @@ const leave = (room, player, now) => {
 
 // Состав изменился посреди игры: пауза, новый раунд или продолжение текущего
 const regroup = (room, now) => {
-    const {phase, paused, deadline} = room;
+    const {phase, paused, stopped, deadline} = room;
     if (phase === 'lobby' || phase === 'end') return;
 
-    if (getActive(room).length < MIN_PLAYERS) {
+    if (stopped || getActive(room).length < MIN_PLAYERS) {
         if (!paused) Object.assign(room, {paused: deadline - now, deadline: null});
     } else if (getPlaying(room).length < MIN_PLAYERS || phase === 'clue' && getLeader(room).gone) nextRound(room, now);
     else if (paused) Object.assign(room, {paused: null, deadline: now + paused});
@@ -107,6 +108,7 @@ const start = (room, settings, now) => {
         cards: deck.length,
         size: Math.min(settings.size, Math.floor(deck.length / players.length) - 1), // чтобы карт хватило всем
         discard: [],
+        stopped: false,
         round: 0,
         leader: Math.floor(Math.random() * players.length)
     });
@@ -197,6 +199,10 @@ const act = (room, key, action, data, now) => {
     if (action === 'clue' && inHand) player.plan = clue.trim() ? {card, clue: clue.trim(), note: note.trim()} : null;
     // Ведущий поправил объяснение, пока остальные думают
     if (action === 'note' && leading && player.card) room.note = note.trim();
+    if (action === 'pause') {
+        room.stopped = data.stopped;
+        regroup(room, now);
+    }
     if (action === 'finish' && paused) finish(room);
     if (action === 'start' && phase === 'lobby' && players.length >= MIN_PLAYERS) start(room, data, now);
     if (action === 'play' && phase === 'play' && !paused && !leading && inHand) put(room, player, card);
