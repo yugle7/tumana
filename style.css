@@ -273,7 +273,7 @@ nav.row {
 .card:is(.secret, .chosen) { z-index: -1; }
 .secret { --glow: var(--green); }
 .chosen { --glow: var(--yellow); }
-.card:is(.secret, .chosen) img { animation: breath 2s ease-in-out infinite alternate; }
+.card:is(.secret, .chosen) img { animation: breath 4s ease-in-out infinite alternate; }
 
 @keyframes breath {
     from { box-shadow: 0 0 10px 3px var(--glow); }
