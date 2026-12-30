@@ -792,14 +792,14 @@ let chosen; // выбранные колоды
 const setChosen = ids => {
     chosen = decks.filter(q => ids.includes(q.id));
     deckWords.querySelectorAll('input').forEach(q => q.checked = ids.includes(q.value));
-    chosenText.textContent = chosen.map(q => q[document.documentElement.lang]).join(', ') || S.randomDeck;
+    chosenText.textContent = chosen.map(q => q[document.documentElement.lang]).join(', ') || S.allDecks;
     save('chosen', ids);
 }
 
 deckWords.onchange = () => setChosen([...deckWords.querySelectorAll(':checked')].map(q => q.value));
 $('all-decks').onclick = () => setChosen([]);
 
-// Номера карт без повторов. Не выбрана ни одна колода — играем случайными картами из всех, кроме эротики
+// Номера карт без повторов. Не выбрана ни одна колода — играем всеми, кроме эротики
 const getDeck = () => {
     const playing = chosen.length ? chosen : decks.filter(q => q.id !== 'adult');
     return [...new Set(playing.flatMap(q => q.cards))];
@@ -907,7 +907,7 @@ window.onhashchange = () => location.reload();
     nameInput.value = localStorage.getItem('name') || '';
     const saved = load('settings', {});
     settingInputs.forEach(q => q.value = saved[q.id] || q.value);
-    setChosen(load('chosen', ['main']));
+    setChosen(load('chosen', []));
 
     const id = location.hash.slice(1);
     codeInput.value = id;
