@@ -12,6 +12,7 @@ const setLanguage = () => {
     S = translations[language];
 
     document.title = S.title;
+    colorsBox.innerHTML = COLORS.map((q, i) => `<input type="radio" name="color" value="${i}" aria-label="${S.color} ${i + 1}" style="--own: ${q}"/>`).join('');
     deckWords.insertAdjacentHTML('beforeend', decks.map(q => `<label><input type="checkbox" value="${q.id}"/>${q[language]}</label>`).join(''));
     document.querySelectorAll('[data-i18n]').forEach(q => q.textContent = S[q.dataset.i18n]);
     document.querySelectorAll('[data-i18n-placeholder]').forEach(q => q.placeholder = S[q.dataset.i18nPlaceholder]);
@@ -28,6 +29,7 @@ const $ = id => document.getElementById(id);
 const mainPage = $('main');
 const joinForm = $('join-form');
 const nameInput = $('name');
+const colorsBox = $('colors');
 const codeField = $('code-field');
 const codeInput = $('code');
 const errorText = $('error');
@@ -115,7 +117,7 @@ const rejectButton = $('reject');
 
 // Состояние
 
-const load = (name, value) => JSON.parse(localStorage.getItem(name)) || value;
+const load = (name, value) => JSON.parse(localStorage.getItem(name)) ?? value;
 const save = (name, value) => localStorage.setItem(name, JSON.stringify(value));
 
 // С новой колодой номера карт другие: сохранённое к ним уже не подходит
@@ -131,6 +133,7 @@ localStorage.setItem('key', key);
 let room = null;  // комната целиком, как она лежит на сервере. Правила в game.js, код комнаты — в адресе после #
 let me;           // игрок в ней
 let leader;       // и ведущий
+let found = null; // комната по коду на странице входа: в ней видно, какие цвета заняты
 let clock = 0;    // на сколько секунд часы сервера впереди
 let offline = false;
 let mute;
@@ -153,13 +156,12 @@ let puzzle = null;                 // открытая задачка: {index, c
 // Генераторы HTML
 
 // Одинаково хорошо видны на светлом и на тёмном
-const COLORS = ['#d65c27', '#7378de', '#d1568b', '#2a8abd', '#a77a0a', '#a469ca', '#d75a4c', '#9e7c5a', '#658697', '#83871d'];
+const COLORS = ['#d53d3a', '#d3690c', '#af8809', '#769729', '#2c965d', '#199693', '#158dc7', '#556ad8', '#9256cc', '#d44f93'];
 
 const escapeHtml = text => text.replace(/[&<>"]/g, q => `&#${q.charCodeAt(0)};`);
 const iconHtml = (id, color) => `<svg class="${color}"><use href="sprite.svg#${id}"></use></svg>`;
 const cardUrl = card => `cards/${card}.jpg`;
-// Цвет игрока у всех одинаковый, только сам себе каждый зелёный
-const getColor = player => player === me ? 'var(--green)' : COLORS[player.seat];
+const getColor = player => COLORS[player.color];
 const nameHtml = player => `<span style="color: ${getColor(player)}">${escapeHtml(player.name)}</span>`;
 // Имя с короной над первой буквой
 const playerNameHtml = (player, crowned) =>
@@ -211,7 +213,7 @@ const onKick = player => me === getHost(room) && player !== me && !player.gone ?
 
 // Место карточки игрока в players.jpg: там 12 картинок, 3 в ряд
 function getFace(player) {
-    const i = (+room.id + +player.seat) % 12;
+    const i = (+room.id + +player.color) % 12;
     return `${i % 3 * 50}% ${Math.floor(i / 3) * 100 / 3}%`;
 }
 
@@ -300,7 +302,10 @@ const poll = async () => {
 const showPage = page => [mainPage, roomPage, puzzlePage].forEach(q => q.hidden = q !== page);
 
 const toMain = (error = '') => {
-    if (room) codeInput.value = room.id;
+    if (room) {
+        found = room;
+        codeInput.value = room.id;
+    }
     errorText.textContent = error;
     room = null;
     puzzle = null;
@@ -308,6 +313,7 @@ const toMain = (error = '') => {
     closeDraft();
     closeTip();
     closeModal();
+    setColors();
     showPage(mainPage);
     setWakeLock();
 }
@@ -470,6 +476,7 @@ const setRoom = () => {
 
     roundText.textContent = inLobby || inEnd ? S.title : `${S.round} ${round}`;
     headText.textContent = inLobby ? id : inEnd ? S.end : clue;
+    headText.classList.toggle('clue', !inLobby && !inEnd);
     reasonText.textContent = phase === 'score' ? note : '';
     copyButton.hidden = !inLobby;
     forwardButton.hidden = phase !== 'score' || !!paused || me.ready;
@@ -763,6 +770,7 @@ const setPuzzle = () => {
 
     puzzleNumber.textContent = clue ? `${S.puzzle} ${index + 1}` : S.title;
     puzzleClue.textContent = clue || S.end;
+    puzzleClue.classList.toggle('clue', !!clue);
     puzzleStatus.textContent = S.guessed(all.filter(getAnswer).length, all.length);
     puzzleHint.textContent = !clue ? S.solvedAll : !chosen ? S.guess : chosen === right ? S.right : S.wrong;
     puzzleCards.innerHTML = cards.map(puzzleCardHtml).join('');
@@ -786,15 +794,52 @@ puzzleExitButton.onclick = () => toMain();
 
 // Кнопки
 
-const toJoin = async old => {
-    localStorage.setItem('name', nameInput.value);
-    const next = await exchange(old, 'join', {name: nameInput.value});
-    if (next) getPlayer(next, key) ? toRoom(next) : toMain(S.errors.full);
+// Цвет игрока помнится на телефоне, а сначала он случайный
+let color = load('color', Math.floor(Math.random() * COLORS.length));
+
+// Занятые в комнате цвета бледные. Занят выбранный — вместо него следующий свободный
+const setColors = () => {
+    const taken = found ? getTaken(found, key) : [];
+    const free = getFree(taken, color);
+    [...colorsBox.children].forEach((q, i) => {
+        q.disabled = taken.includes(i);
+        q.checked = i === free;
+    });
+    nameInput.style.color = COLORS[free];
 }
 
-const toEnter = async id => {
+colorsBox.onchange = e => {
+    color = +e.target.value;
+    setColors();
+}
+
+// Комната по введённому коду. С ней же потом и входим, второй раз не спрашиваем
+const toFind = async () => {
+    const id = codeInput.value;
     const res = await send(id);
-    if (res) res.room ? toJoin(res.room) : toMain(S.errors.room);
+    if (id !== codeInput.value) return; // код уже другой
+    found = res?.room;
+    setColors();
+}
+
+codeInput.oninput = () => {
+    found = null;
+    setColors();
+    if (codeInput.value.length === codeInput.maxLength) toFind();
+}
+
+const toJoin = async old => {
+    localStorage.setItem('name', nameInput.value);
+    save('color', color);
+    const next = await exchange(old, 'join', {name: nameInput.value, color});
+    if (next) getPlayer(next, key) ? toRoom(next) : toMain(S.errors.full);
+    else if (next === null) toMain(S.errors.room);
+}
+
+const toEnter = async () => {
+    if (!found) await toFind();
+    if (found) toJoin(found);
+    else if (!offline) toMain(S.errors.room);
 }
 
 // Колоды: выбор хранится на телефоне создателя
@@ -829,7 +874,7 @@ nameInput.onchange = () => nameInput.value = nameInput.value.trim();
 
 joinForm.onsubmit = e => {
     e.preventDefault();
-    codeInput.value ? toEnter(codeInput.value) : codeInput.focus();
+    codeInput.value ? toEnter() : codeInput.focus();
 }
 
 createButton.onclick = () => nameInput.reportValidity() && toCreate();
@@ -931,11 +976,10 @@ window.onhashchange = () => location.reload();
     settingInputs.forEach(q => q.value = saved[q.id] || q.value);
     setChosen(load('chosen', []));
 
-    const id = location.hash.slice(1);
-    codeInput.value = id;
+    codeInput.value = location.hash.slice(1);
     // По ссылке друга комната откроется, только если игрок уже в ней, иначе — вход с готовым кодом
-    const entered = send(id); // без кода это просто проверка связи
-    if (id) entered.then(res => res?.room && getPlayer(res.room, key) ? toRoom(res.room) : toMain());
+    const entered = toFind(); // без кода это просто проверка связи
+    if (codeInput.value) entered.then(() => found && getPlayer(found, key) ? toRoom(found) : toMain());
     else toMain();
 
     setInterval(setTimer, 500);

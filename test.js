@@ -20,7 +20,7 @@ const call = (key, action, data = {}) => {
     return get(key);
 }
 const get = key => room.players.find(q => q.key === key);
-const enter = key => call(key, 'join', {name: key});
+const enter = (key, color = 0) => call(key, 'join', {name: key, color});
 const begin = (keys = 'abcd', settings = {}, count = 40) => {
     now = 1000;
     room = newRoom('12345', count);
@@ -147,7 +147,7 @@ test('вышел и вернулся', () => {
     begin();
     call(leader, 'leave');
     equal([room.phase, room.players[room.leader].gone], ['clue', false]);
-    call(leader, 'join', {name: 'снова'});
+    call(leader, 'join', {name: 'снова', color: 0});
     equal([room.players.length, get(leader).name, get(leader).gone], [4, 'снова', false]);
 });
 
@@ -289,14 +289,24 @@ test('опоздавший вступает со следующего раунд
     equal([get('n').wait, get('n').hand.length], [false, 6]);
 });
 
+test('цвет занят — достаётся следующий свободный, а свой остаётся за вышедшим', () => {
+    begin('abcd', {}, 84);
+    const {color} = get('b');
+    call('b', 'leave');
+    equal([enter('n', color).color, enter('b', color).color], [4, color]);
+    equal(enter('m', 9).color, 9);
+    equal(enter('k', 9).color, 5);
+    equal(enter('b', 8).color, 8);
+});
+
 test('создатель убирает игрока', () => {
     begin('ab');
     equal(room.phase, 'lobby');
     call('a', 'kick', {target: 'b'});
     equal([room.players.length, getHost(room).key], [1, 'a']);
-    equal([...'cd'].map(q => enter(q).seat), [1, 2]);
+    equal([...'cd'].map(q => enter(q).color), [1, 2]);
     call('a', 'kick', {target: 'c'});
-    equal([get('d').seat, enter('e').seat], [2, 1]); // остальные остаются на своих местах
+    equal([get('d').color, enter('e').color], [2, 1]); // освободился только его цвет
     begin();
     call('a', 'kick', {target: 'b'});
     ok(get('b').gone);

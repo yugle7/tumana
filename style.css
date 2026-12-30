@@ -184,6 +184,32 @@ input:disabled, textarea:disabled {
 
 #join-form { display: grid; gap: 10px; }
 
+/* Цвет игрока: выбранный кружок крупнее, занятые бледные */
+#colors { display: grid; grid-template-columns: repeat(10, 1fr); }
+
+#colors input {
+    display: grid;
+    place-content: center;
+    height: 38px;
+    padding: 0;
+    background: none;
+    border: none;
+    appearance: none;
+    cursor: pointer;
+}
+
+#colors input::before {
+    content: "";
+    width: 20px;
+    height: 20px;
+    background: var(--own);
+    border-radius: 50%;
+    transition: scale .2s;
+}
+
+#colors :checked::before { scale: 1.4; }
+#colors :disabled { opacity: .2; cursor: default; }
+
 .rules { counter-reset: rule; }
 
 .rules li {
@@ -207,6 +233,8 @@ nav.row {
     height: 50px;
     margin: -20px -13px -10px 0;
 }
+
+#round, #puzzle-number { color: gray; }
 
 /* Раунд сыгран или задачка решена — пора дальше */
 #forward:enabled svg, nav .active:enabled svg { stroke: var(--accent); }
@@ -278,6 +306,7 @@ nav.row {
 .dim img { filter: brightness(.7); }
 
 /* Ассоциация, а сразу под ней объяснение */
+.clue { color: var(--accent); }
 .head { display: flex; flex-wrap: wrap; row-gap: 6px; }
 .head > * { line-height: 1.25; }
 .head small { width: 100%; }

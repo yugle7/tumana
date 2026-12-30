@@ -49,15 +49,18 @@ const countVotes = (room, player) =>
 
 // Вход и выход
 
-// Свободное место за столом. По нему у игрока свой цвет, а до начала игры и своя карта
-const getSeat = ({players}) => [...Array(MAX_PLAYERS).keys()].find(i => !players.some(q => q.seat === i));
+// Цвета остальных игроков, вышедших тоже: они могут вернуться. Цветов столько же, сколько мест
+const getTaken = ({players}, key) => players.filter(q => q.key !== key).map(q => q.color);
+// Выбранный цвет, а если он занят — следующий свободный
+const getFree = (taken, color) => [...Array(MAX_PLAYERS).keys()].map(i => (color + i) % MAX_PLAYERS).find(i => !taken.includes(i));
 
 // Вышедший возвращается на своё место, опоздавший получает карты со следующего раунда
-const join = (room, key, name, now) => {
+const join = (room, key, {name, color}, now) => {
     const player = getPlayer(room, key);
-    if (player) Object.assign(player, {name, gone: false});
+    const look = {name, color: getFree(getTaken(room, key), color)};
+    if (player) Object.assign(player, look, {gone: false});
     else if (room.players.length < getCapacity(room)) room.players.push({
-        key, name, seat: getSeat(room), gone: false, wait: !['lobby', 'end'].includes(room.phase), score: 0, gain: 0,
+        key, ...look, gone: false, wait: !['lobby', 'end'].includes(room.phase), score: 0, gain: 0,
         hand: [], card: null, vote: null, plan: null, ready: false
     });
     regroup(room, now);
@@ -183,7 +186,7 @@ const tick = (room, now) => {
 // проверяется только то, что могло измениться, пока ход шёл до сервера
 const act = (room, key, action, data, now) => {
     tick(room, now);
-    if (action === 'join') join(room, key, data.name, now);
+    if (action === 'join') join(room, key, data, now);
 
     const {phase, paused, players} = room;
     const player = getPlayer(room, key);

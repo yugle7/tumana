@@ -23,6 +23,7 @@ const translations = {
     ru: {
         title: "Туманка",
         name: "Твоё имя",
+        color: "Цвет",
         code: "Код комнаты",
         join: "Войти",
         create: "Создать комнату",
@@ -114,6 +115,7 @@ const translations = {
     en: {
         title: "Tumana",
         name: "Your name",
+        color: "Color",
         code: "Room code",
         join: "Join",
         create: "Create a room",
