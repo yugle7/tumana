@@ -258,7 +258,6 @@ nav.row {
 :is(.card, .cards > .back, .lobby li):nth-child(odd) { --tilt: -1deg; }
 
 /* Имена под картой: чья она, и мельче — кто за неё голосовал */
-.card .player { margin-top: 18px; }
 .card small span { font-size: 14px; }
 
 .card.own { opacity: .4; }

@@ -90,7 +90,7 @@ const translations = {
         finish: "Закончить игру",
         paused: "Игра на паузе",
         pausedNote: "Что сделать с игрой?",
-        toFinish: "Закончить",
+        toFinish: "Завершить",
         resume: "Возобновить",
         late: "Ты вступишь в игру со следующего раунда",
         exitQuestion: "Выйти из игры?",
