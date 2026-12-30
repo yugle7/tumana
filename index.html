@@ -46,6 +46,9 @@
     <nav class="row">
         <span id="round"></span>
         <span id="timer" class="yellow"></span>
+        <button id="forward" data-i18n-aria-label="ready">
+            <svg><use href="sprite.svg#forward"></use></svg>
+        </button>
         <button id="sound" data-i18n-aria-label="sound">
             <svg><use href="sprite.svg#sound"></use></svg>
         </button>
@@ -54,11 +57,12 @@
         </button>
     </nav>
 
-    <div class="line">
+    <div class="head">
         <h1 id="head"></h1>
         <button id="copy" data-i18n-aria-label="copy">
             <svg><use href="sprite.svg#copy"></use></svg>
         </button>
+        <small id="reason"></small>
     </div>
 
     <section id="lobby">
@@ -66,10 +70,12 @@
         <button id="invite" class="link blue" data-i18n="invite"></button>
     </section>
 
-    <p class="line-end"><span id="status"></span><button id="help" data-i18n-aria-label="help">
-        <svg class="blue"><use href="sprite.svg#help"></use></svg>
-    </button></p>
-    <small id="hint"></small>
+    <div class="status">
+        <p><span id="status"></span><button id="help" data-i18n-aria-label="help">
+            <svg class="blue"><use href="sprite.svg#help"></use></svg>
+        </button></p>
+        <small id="hint"></small>
+    </div>
 
     <section id="deal">
         <div class="tabs">
@@ -120,11 +126,15 @@
         </button>
     </nav>
 
-    <h1 id="puzzle-clue"></h1>
-    <p id="puzzle-status"></p>
+    <div class="head">
+        <h1 id="puzzle-clue"></h1>
+        <small id="puzzle-note"></small>
+    </div>
+    <div class="status">
+        <p id="puzzle-status"></p>
+        <small id="puzzle-hint"></small>
+    </div>
     <div id="puzzle-cards" class="cards"></div>
-    <small id="puzzle-note"></small>
-    <ol id="puzzle-score" class="players"></ol>
     <button id="puzzle-restart" class="button" data-i18n="restart"></button>
 </article>
 

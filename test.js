@@ -117,6 +117,16 @@ test('объяснение правит только ведущий и толь�
     equal(room.note, '');
 });
 
+test('следующий раунд начинается, когда все посмотрели итоги', () => {
+    begin();
+    toVote();
+    voteAll();
+    others.forEach(q => call(q, 'ready'));
+    equal([room.phase, room.round], ['score', 1]);
+    call(leader, 'ready');
+    equal([room.phase, room.round, room.players.some(q => q.ready)], ['clue', 2, false]);
+});
+
 test('опоздавшие ходы ничего не меняют', () => {
     begin();
     const [x] = others;

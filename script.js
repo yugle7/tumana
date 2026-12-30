@@ -52,9 +52,11 @@ const roundText = $('round');
 const timerText = $('timer');
 const soundButton = $('sound');
 const helpButton = $('help');
+const forwardButton = $('forward');
 const exitButton = $('exit');
 const qrBox = $('qr');
 const headText = $('head');
+const reasonText = $('reason');
 const copyButton = $('copy');
 const statusText = $('status');
 const hintText = $('hint');
@@ -76,10 +78,10 @@ const nextButton = $('next');
 const puzzlePage = $('puzzle');
 const puzzleExitButton = $('puzzle-exit');
 const puzzleNumber = $('puzzle-number');
-const puzzleScore = $('puzzle-score');
 const puzzleSkipButton = $('puzzle-skip');
 const puzzleClue = $('puzzle-clue');
 const puzzleStatus = $('puzzle-status');
+const puzzleHint = $('puzzle-hint');
 const puzzleCards = $('puzzle-cards');
 const puzzleNote = $('puzzle-note');
 const puzzleRestartButton = $('puzzle-restart');
@@ -233,18 +235,6 @@ const playerHtml = player => {
     </li>`;
 }
 
-// Счёт в задачках — такая же строка, а дорожка длиной во все задачки
-const puzzleScoreHtml = () => {
-    const score = getPuzzles().filter(getAnswer).length;
-    const gain = puzzle.chosen && puzzle.chosen === puzzle.right ? 1 : 0;
-    const getPart = q => `${q / getPuzzles().length * 100}%`;
-    return `<li style="--own: var(--green); --part: ${getPart(score)}; --old: ${getPart(score - gain)}">
-        <span style="color: var(--own)">${S.guessed}</span>
-        ${gain ? '<i>+1</i>' : ''}
-        <b>${score}</b>
-    </li>`;
-}
-
 // Связь с сервером
 
 const getNow = () => Date.now() / 1000 + clock;
@@ -277,7 +267,7 @@ const exchange = async (old, action, data = {}) => {
 const setOffline = value => {
     if (offline === value) return;
     offline = value;
-    [createButton, joinButton, nextButton].forEach(q => q.disabled = offline);
+    [createButton, joinButton, nextButton, forwardButton].forEach(q => q.disabled = offline);
     createButton.textContent = offline ? S.offline : S.create;
     codeField.hidden = offline;
     if (room) setRoom();
@@ -436,13 +426,12 @@ const getStatus = () => {
     return phase === 'play' ? S.yourPlay : S.yourVote(leader.name);
 }
 
-// Под статусом: что делать ведущему или как вернуться после паузы, а в итогах раунда — объяснение ведущего
+// Под статусом: что делать ведущему, как вернуться после паузы или начать следующий раунд
 const getHint = () => {
-    const {id, phase, paused, note} = room;
+    const {id, phase, paused} = room;
     if (paused) return S.toReturn(id);
-    if (phase === 'score') return note && `${leader.name}: ${note}`;
-    if (me !== leader || phase === 'lobby' || phase === 'end') return '';
-    return phase === 'clue' ? S.yourClue : S.wait;
+    if (phase === 'score') return me.ready ? S.wait : S.toNext;
+    return me === leader && {clue: S.yourClue, play: S.wait, vote: S.wait}[phase] || '';
 }
 
 // Кнопка внизу. Пусто — нажимать нечего
@@ -450,8 +439,7 @@ const getNextText = () => {
     const {phase, paused, players} = room;
     if (phase === 'lobby') return me === getHost(room) && players.length >= MIN_PLAYERS ? S.start : '';
     if (phase === 'end') return S.again;
-    if (paused) return S.finish;
-    return phase === 'score' && !me.ready ? S.ready : '';
+    return paused ? S.finish : '';
 }
 
 // Пока карты подкладывают, на столе видна только своя
@@ -465,13 +453,15 @@ const getCards = () => {
 const getBacks = () => tab === 'table' && room.phase === 'play' ? room.players.filter(q => q.card && q !== me) : [];
 
 const setRoom = () => {
-    const {id, phase, round, clue, paused} = room;
+    const {id, phase, round, clue, note, paused} = room;
     const inLobby = phase === 'lobby';
     const inEnd = phase === 'end';
 
     roundText.textContent = inLobby || inEnd ? S.title : `${S.round} ${round}`;
     headText.textContent = inLobby ? id : inEnd ? S.end : clue;
+    reasonText.textContent = phase === 'score' ? note : '';
     copyButton.hidden = !inLobby;
+    forwardButton.hidden = phase !== 'score' || !!paused || me.ready;
     statusText.textContent = offline ? S.offline : getStatus();
     statusText.classList.toggle('red', offline);
     hintText.textContent = getHint();
@@ -758,13 +748,14 @@ const toSolve = card => {
 
 const setPuzzle = () => {
     const {index, cards, clue, note, chosen, right} = puzzle;
+    const all = getPuzzles();
 
     puzzleNumber.textContent = clue ? `${S.puzzle} ${index + 1}` : S.title;
     puzzleClue.textContent = clue || S.end;
-    puzzleStatus.textContent = !clue ? S.solvedAll : !chosen ? S.guess : chosen === right ? S.right : S.wrong;
+    puzzleStatus.textContent = S.guessed(all.filter(getAnswer).length, all.length);
+    puzzleHint.textContent = !clue ? S.solvedAll : !chosen ? S.guess : chosen === right ? S.right : S.wrong;
     puzzleCards.innerHTML = cards.map(puzzleCardHtml).join('');
     puzzleNote.textContent = chosen ? note : '';
-    puzzleScore.innerHTML = puzzleScoreHtml();
     puzzleSkipButton.classList.toggle('active', !!chosen);
     puzzleSkipButton.hidden = !clue;
     puzzleRestartButton.hidden = !!clue;
@@ -845,8 +836,10 @@ settings.onchange = getSettings;
 nextButton.onclick = () => {
     if (room.paused) return toAct('finish');
     if (room.phase === 'lobby') return toAct('start', getSettings());
-    toAct(room.phase === 'end' ? 'again' : 'ready');
+    toAct('again');
 }
+
+forwardButton.onclick = () => toAct('ready');
 
 // Галочка на секунду вместо значка: код скопирован
 copyButton.onclick = () => navigator.clipboard.writeText(room.id).then(() => {

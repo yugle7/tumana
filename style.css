@@ -47,7 +47,7 @@ body {
 article {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 36px;
     max-width: 600px;
     margin: 0 auto;
     padding: 20px 20px calc(40px + env(safe-area-inset-bottom));
@@ -208,8 +208,8 @@ nav.row {
     margin: -20px -13px -10px 0;
 }
 
-/* Задачка решена — пора к следующей */
-#puzzle-skip.active svg { stroke: var(--accent); }
+/* Раунд сыгран или задачка решена — пора к следующей */
+#forward:enabled svg, #puzzle-skip.active svg { stroke: var(--accent); }
 
 .tabs { display: flex; margin-bottom: 20px; }
 
@@ -266,14 +266,19 @@ nav.row {
 .card:is(.right, .planned) img { box-shadow: 0 0 0 4px var(--green); }
 .card.wrong img { box-shadow: 0 0 0 4px var(--red); }
 
-/* Текст и кнопка сразу за ним */
-.line { display: flex; }
-.line:has(> :empty), .line-end:has(> :empty) { display: none; }
+/* Ассоциация, а сразу под ней объяснение */
+.head { display: flex; flex-wrap: wrap; row-gap: 6px; }
+.head > * { line-height: 1.25; }
+.head small { width: 100%; }
+.head:has(h1:empty), .status:has(span:empty) { display: none; }
+
+/* Статус, а сразу под ним подсказка */
+.status > * { display: block; padding-right: 15px; }
 
 #head { user-select: text; }
 
 /* До игры здесь код комнаты: он по центру, а кнопка рядом его не сдвигает */
-.line:has(+ #lobby:not([hidden])) { justify-content: center; }
+.head:has(+ #lobby:not([hidden])) { justify-content: center; }
 #copy { margin: -5px -50px -5px 0; }
 
 /* Правила: знак вопроса висит справа над последней буквой статуса. Кнопка больше значка, чтобы в неё легко попасть */
@@ -282,9 +287,7 @@ nav.row {
     margin: -20px 0 0 -17px;
 }
 
-.line-end { padding-right: 15px; }
-
-#hint, #modal-note { margin-top: -15px; }
+#modal-note { margin-top: -15px; }
 #modal-note.name { font-size: 22px; overflow-wrap: anywhere; }
 #timer { margin-right: 30px; }
 
