@@ -208,12 +208,7 @@ nav.row {
     margin: -20px -13px -10px 0;
 }
 
-/* На узком экране значки теснее, чтобы влезли все */
-@media (max-width: 370px) {
-    nav svg { width: 40px; padding: 13px 8px; }
-}
-
-/* Раунд сыгран, задачка решена или игра на паузе — пора дальше */
+/* Раунд сыгран или задачка решена — пора дальше */
 #forward:enabled svg, nav .active:enabled svg { stroke: var(--accent); }
 
 .tabs { display: flex; margin-bottom: 20px; }
@@ -304,7 +299,6 @@ nav.row {
     margin: -20px 0 0 -17px;
 }
 
-#modal-note { margin-top: -15px; }
 #modal-note.name { font-size: 22px; overflow-wrap: anywhere; }
 #timer { margin-right: 30px; }
 
@@ -313,7 +307,7 @@ nav.row {
 .players span { overflow-wrap: anywhere; }
 
 /* Корона нахлобучена набекрень на первую букву имени: закрывает её верх, а под ней узкий просвет */
-.player { position: relative; }
+.player { position: relative; isolation: isolate; }
 
 .crown {
     position: absolute;
@@ -399,7 +393,7 @@ summary::-webkit-details-marker { display: none; }
 
 /* Поверх страницы */
 
-#big, #draft, #tip, #modal {
+#big, #draft, #tip, .modal {
     position: fixed;
     inset: 0;
 }
@@ -534,9 +528,9 @@ summary::-webkit-details-marker { display: none; }
     color: var(--accent);
 }
 
-/* Вопрос */
+/* Вопрос и пауза */
 
-#modal {
+.modal {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -544,7 +538,7 @@ summary::-webkit-details-marker { display: none; }
     background: #0008;
 }
 
-#modal > div {
+.modal > div {
     display: flex;
     flex-direction: column;
     gap: 20px;
@@ -556,3 +550,6 @@ summary::-webkit-details-marker { display: none; }
     background: var(--bg);
     border-radius: 12px;
 }
+
+.modal small { margin-top: -15px; }
+.modal .button { padding: 10px 0; }

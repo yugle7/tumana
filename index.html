@@ -49,14 +49,14 @@
         <button id="forward" data-i18n-aria-label="ready">
             <svg><use href="sprite.svg#forward"></use></svg>
         </button>
-        <button id="pause" data-i18n-aria-label="pause">
-            <svg><use href="sprite.svg#pause"></use></svg>
-        </button>
         <button id="sound" data-i18n-aria-label="sound">
             <svg><use href="sprite.svg#sound"></use></svg>
         </button>
         <button id="exit" data-i18n-aria-label="exit">
             <svg><use href="sprite.svg#exit"></use></svg>
+        </button>
+        <button id="pause" data-i18n-aria-label="pause">
+            <svg><use href="sprite.svg#pause"></use></svg>
         </button>
     </nav>
 
@@ -115,6 +115,18 @@
     </div>
 
     <button id="next" class="button"></button>
+
+    <!-- Создатель поставил игру на паузу -->
+    <div id="paused" class="modal">
+        <div>
+            <p data-i18n="paused"></p>
+            <small data-i18n="pausedNote"></small>
+            <div class="row">
+                <button id="finish" class="button" data-i18n="toFinish"></button>
+                <button id="resume" class="button main" data-i18n="resume"></button>
+            </div>
+        </div>
+    </div>
 </article>
 
 <!-- Задачки: готовые расклады, сеть не нужна -->
@@ -192,7 +204,7 @@
 </div>
 
 <!-- Вопрос -->
-<div id="modal" hidden>
+<div id="modal" class="modal" hidden>
     <div>
         <p id="modal-text"></p>
         <small id="modal-note"></small>

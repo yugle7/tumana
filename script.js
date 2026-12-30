@@ -54,8 +54,8 @@ const timerText = $('timer');
 const soundButton = $('sound');
 const helpButton = $('help');
 const forwardButton = $('forward');
-const pauseButton = $('pause');
 const exitButton = $('exit');
+const pauseButton = $('pause');
 const qrBox = $('qr');
 const headText = $('head');
 const reasonText = $('reason');
@@ -74,6 +74,9 @@ const tabButtons = [$('table'), $('hand')];
 const cardsGrid = $('cards');
 const playersList = $('players');
 const nextButton = $('next');
+const pausedModal = $('paused');
+const finishButton = $('finish');
+const resumeButton = $('resume');
 
 // 3. Задачки
 
@@ -268,7 +271,7 @@ const exchange = async (old, action, data = {}) => {
 const setOffline = value => {
     if (offline === value) return;
     offline = value;
-    [createButton, joinButton, nextButton, forwardButton, pauseButton].forEach(q => q.disabled = offline);
+    [createButton, joinButton, nextButton, forwardButton, pauseButton, finishButton, resumeButton].forEach(q => q.disabled = offline);
     createButton.textContent = offline ? S.offline : S.create;
     codeField.hidden = offline;
     if (room) setRoom();
@@ -441,12 +444,11 @@ const getHint = () => {
 
 // Кнопка внизу. Пусто — нажимать нечего
 const getNextText = () => {
-    const {phase, paused} = room;
-    const isHost = me === getHost(room);
+    const {phase} = room;
     const need = getNeed();
-    if (phase === 'lobby') return isHost && need <= 0 ? S.start : '';
+    if (phase === 'lobby') return me === getHost(room) && need <= 0 ? S.start : '';
     if (phase === 'end') return S.again;
-    return paused && (isHost || need > 0) ? S.finish : '';
+    return need > 0 ? S.finish : '';
 }
 
 // Пока карты подкладывают, на столе видна только своя
@@ -463,22 +465,24 @@ const setRoom = () => {
     const {id, phase, round, clue, note, paused, stopped, deadline} = room;
     const inLobby = phase === 'lobby';
     const inEnd = phase === 'end';
+    const isHost = me === getHost(room);
+    const held = isHost && paused && stopped;
 
     roundText.textContent = inLobby || inEnd ? S.title : `${S.round} ${round}`;
     headText.textContent = inLobby ? id : inEnd ? S.end : clue;
     reasonText.textContent = phase === 'score' ? note : '';
     copyButton.hidden = !inLobby;
     forwardButton.hidden = phase !== 'score' || !!paused || me.ready;
-    pauseButton.hidden = me !== getHost(room) || !(deadline || paused && stopped);
-    pauseButton.classList.toggle('active', !!stopped);
-    setIcon(pauseButton, stopped ? 'play' : 'pause');
+    pausedModal.hidden = !held;
+    pauseButton.hidden = !held && !(isHost && deadline);
+    exitButton.hidden = !pauseButton.hidden;
     statusText.textContent = offline ? S.offline : getStatus();
     statusText.classList.toggle('red', offline);
     hintText.textContent = getHint();
 
     lobby.hidden = !inLobby;
     if (inLobby) qrBox.innerHTML = qrHtml(location.href);
-    settings.hidden = deckBlock.hidden = !inLobby || me !== getHost(room);
+    settings.hidden = deckBlock.hidden = !inLobby || !isHost;
 
     deal.hidden = inLobby || inEnd;
     setCards();
@@ -848,7 +852,10 @@ nextButton.onclick = () => {
 
 forwardButton.onclick = () => toAct('ready');
 
-pauseButton.onclick = () => toAct('pause', {stopped: !room.stopped});
+// Создатель не выходит, а ставит игру на паузу: дальше её можно закончить или возобновить
+pauseButton.onclick = () => toAct('pause', {stopped: true});
+resumeButton.onclick = () => toAct('pause', {stopped: false});
+finishButton.onclick = () => toAct('finish');
 
 // Галочка на секунду вместо значка: код скопирован
 copyButton.onclick = () => navigator.clipboard.writeText(room.id).then(() => {

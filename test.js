@@ -176,6 +176,9 @@ test('создатель ставит игру на паузу и продолж
     equal([room.phase, room.paused], ['clue', 20]);
     call('a', 'pause', {stopped: false});
     equal([room.phase, room.paused, room.deadline - now], ['clue', null, 20]);
+    call('a', 'pause', {stopped: true});
+    call('a', 'finish');
+    equal([room.phase, room.paused], ['end', null]);
 });
 
 test('загаданное на паузе уйдёт на стол, когда игра продолжится', () => {
