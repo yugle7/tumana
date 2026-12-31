@@ -189,7 +189,10 @@ const votesHtml = (card, voters) => {
     }).join('');
 }
 
-// Выбрал карту — остальные чуть бледнее. В итогах ясной остаётся загаданная, остальные уходят в туман
+// Ответ известен: ясной остаётся загаданная карта, своя ошибка бледнее, остальные уходят в туман
+const getMark = (secret, chosen) => secret ? '' : chosen ? 'pale' : 'mist';
+
+// Выбрал карту — остальные чуть бледнее
 const tableCardHtml = card => {
     const {phase, players} = room;
     const chosen = card === me.vote;
@@ -200,15 +203,18 @@ const tableCardHtml = card => {
     const owner = players.find(q => q.card === card);
     const secret = owner === leader;
     const voters = players.filter(q => q.vote === card).sort((a, b) => (b === me) - (a === me));
-    return cardHtml(card, secret ? '' : chosen ? 'pale' : 'mist', `
+    return cardHtml(card, getMark(secret, chosen), `
         <span class="owner">${secret ? crownHtml : ''}${faceHtml(owner.color)}</span>
         ${votesHtml(card, voters)}
     `);
 }
 
+// В задачках хозяина у карты нет: на загаданной только корона, а на выбранной своя фишка
 const puzzleCardHtml = card => {
-    const {chosen, right} = puzzle;
-    return cardHtml(card, !chosen ? '' : card === right ? 'secret' : card === chosen ? 'chosen' : 'dim');
+    if (!puzzle.chosen) return cardHtml(card, '');
+    const secret = card === puzzle.right;
+    const chosen = card === puzzle.chosen;
+    return cardHtml(card, getMark(secret, chosen), (secret ? crownHtml : '') + (chosen ? votesHtml(card, [{color}]) : ''));
 }
 
 // Создатель комнаты может удалить любого, кроме себя: нажать на него
