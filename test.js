@@ -316,9 +316,48 @@ test('создатель убирает игрока', () => {
     equal([get('d').color, enter('e').color], [2, 1]); // освободился только его цвет
     begin();
     call('a', 'kick', {target: 'b'});
-    ok(get('b').gone);
+    equal(room.players.map(q => q.key).join(''), 'acd');
     call('a', 'leave');
     equal(getHost(room).key, 'c');
+});
+
+test('удалили посреди раунда: ведущий прежний, карты в сбросе, голоса за его карту сняты', () => {
+    begin('abcde');
+    toVote();
+    const [x, y, z] = others;
+    call(y, 'vote', {card: cards[x]});
+    call(z, 'vote', {card: secret});
+    call('a', 'kick', {target: x});
+    equal([room.phase, room.players[room.leader].key, get(x)], ['vote', leader, undefined]);
+    equal([room.table.length, room.table.includes(cards[x]), get(y).vote, get(z).vote], [4, false, null, secret]);
+    equal(allCards(), deck(40));
+});
+
+test('удалили ведущего — начинается следующий раунд, загадывает следующий по кругу', () => {
+    begin('abcde');
+    toVote();
+    const next = 'abcdeabcde'['abcde'.indexOf(leader) + 1];
+    call('a', 'kick', {target: leader});
+    equal([room.phase, room.round, room.players.length, room.players[room.leader].key], ['clue', 2, 4, next]);
+    equal([room.table, allCards()], [[], deck(40)]);
+});
+
+test('удалили ведущего, и осталось двое — пауза перед следующим раундом', () => {
+    begin('abc');
+    toVote();
+    call('a', 'kick', {target: leader});
+    equal([room.phase, room.round, room.paused, room.deadline], ['clue', 2, 120, null]);
+    enter('n');
+    equal([room.phase, room.paused, room.players.length], ['clue', null, 3]);
+});
+
+test('удалили в итогах игры — в списке его больше нет', () => {
+    begin('abcd', {limit: 1});
+    toVote();
+    voteAll();
+    [...'abcd'].forEach(q => call(q, 'ready'));
+    call('a', 'kick', {target: 'b'});
+    equal([room.phase, room.players.map(q => q.key).join('')], ['end', 'acd']);
 });
 
 test('раздаются карты выбранной колоды', () => {

@@ -4,13 +4,14 @@
     --field: white;
     --text: #4d5156;
     --line: #e7e7e7;
-    --green: #4aaf8c;
     --blue: #7a82da;
     --red: #c97b72;
     --yellow: #c9a84c;
     --shade: #3c32282a;
     --shine: #ffffff80;
     --accent: var(--blue);
+    --lift: 0 1px 2px var(--shade), 0 4px 9px var(--shade);
+    --edge: inset 0 1.5px 1px var(--shine), inset 0 -1.5px 1px var(--shade);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -20,7 +21,6 @@
         --field: #333333;
         --text: #c0c1c2;
         --line: #444444;
-        --green: #5bbf9a;
         --blue: #8b92e0;
         --red: #d68a80;
         --yellow: #d4b45f;
@@ -59,7 +59,7 @@ article {
 
 h1 {
     font-size: 26px;
-    color: var(--green);
+    color: var(--accent);
     overflow-wrap: anywhere;
 }
 
@@ -201,7 +201,7 @@ input:disabled, textarea:disabled {
     display: inline-block;
     width: 25px;
     text-indent: 0;
-    color: var(--green);
+    color: var(--accent);
 }
 
 /* Комната */
@@ -247,17 +247,17 @@ nav.row {
 .back { background: #97999c url("back.svg") center / cover; }
 .face { display: block; aspect-ratio: 8 / 9; background: url("players.webp") 0 0 / 300% 400%; }
 
-/* Объём: под картой мягкая тень, а по краю блик сверху и тёмная линия снизу */
-.card img, .back { box-shadow: 0 1px 2px var(--shade), 0 4px 9px var(--shade); }
-.back { position: relative; }
+/* Объём: под картой и фишкой мягкая тень, а по краю блик сверху и тёмная линия снизу */
+.card img { box-shadow: var(--lift); }
+.back, .face { box-shadow: var(--edge), var(--lift); }
 
-.card::before, .back::before {
+.card::before {
     content: "";
     position: absolute;
     inset: 0 0 auto;
     aspect-ratio: 2 / 3;
     border-radius: 12px;
-    box-shadow: inset 0 1.5px 1px var(--shine), inset 0 -1.5px 1px var(--shade);
+    box-shadow: var(--edge);
 }
 
 /* Карты лежат чуть вразнобой, но друг друга не касаются */
@@ -272,14 +272,13 @@ nav.row {
 
 /* Фишки на карте: в углу хозяин, остальные — кто её выбрал */
 #cards { row-gap: 26px; }
-.card .face { position: absolute; border-radius: 22%; box-shadow: 0 0 0 2px var(--bg); }
+.card .face { position: absolute; border-radius: 22%; }
 .owner { position: absolute; top: -10px; left: -6px; width: 36px; height: 40px; }
 .card .vote { width: 26px; animation: fall .45s cubic-bezier(.3, 0, .6, 1.4) backwards; }
 
 @keyframes fall { from { opacity: 0; translate: 0 -30px; scale: 1.8; } }
 
 /* Ассоциация, а сразу под ней объяснение */
-.clue { color: var(--accent); }
 .head { display: flex; flex-wrap: wrap; row-gap: 6px; }
 .head > * { line-height: 1.25; }
 .head small { width: 100%; }
@@ -435,16 +434,27 @@ summary::-webkit-details-marker { display: none; }
 }
 
 /* Пока картинка не загрузилась, она 2 к 3, и сквозь неё видна маленькая копия */
-.big-image, #draft img { aspect-ratio: auto 2 / 3; object-fit: cover; background: center / cover; }
+.big-image img, #draft img { aspect-ratio: auto 2 / 3; object-fit: cover; background: center / cover; }
 
 .big-image {
     position: absolute;
     inset: 0;
     margin: auto;
     width: min(100%, 100dvh * 2 / 3);
-    max-height: 100%;
+    height: fit-content;
     border-radius: 20px;
-    box-shadow: 0 0 20px #0004;
+    box-shadow: 0 2px 5px var(--shade), 0 12px 28px var(--shade);
+}
+
+.big-image img { display: block; width: 100%; max-height: 100dvh; border-radius: inherit; }
+
+/* Тот же край, что у карт на столе */
+.big-image::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--edge);
 }
 
 #action {

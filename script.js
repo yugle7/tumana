@@ -240,7 +240,7 @@ const puzzleCardHtml = card => {
 const getFade = player => player.gone || player.wait ? 'fade' : '';
 
 // Создатель комнаты может удалить любого, кроме себя: нажать на него
-const onKick = player => me === getHost(room) && player !== me && !player.gone ? `onclick="toKick(${room.players.indexOf(player)})"` : '';
+const onKick = player => me === getHost(room) && player !== me ? `onclick="toKick(${room.players.indexOf(player)})"` : '';
 
 // До игры на столе все персонажи. Свободный — в тумане: нажал — и теперь он твой
 const seatHtml = (_, i) => {
@@ -508,19 +508,20 @@ const getTexts = () => {
     const {phase, paused} = room;
     const need = getNeed();
     const host = getHost(room);
-    const awaited = room.players.filter(q => isAwaited(room, q)).map(nameHtml).join(', ');
+    const awaited = room.players.filter(q => isAwaited(room, q)).map(nameHtml);
+    const thinking = S.thinking(awaited.join(', '), awaited.length);
 
     if (phase === 'lobby') return [need > 0 ? S.needPlayers(need) : me === host ? S.canStart : S.waitStart(host.name), S.toSeat];
     if (phase === 'end') return ['', ''];
     if (paused) return [S.pause, need > 0 ? S.missing(need) : S.stopped];
     if (phase === 'score') {
         const {voters, right, kind} = getResult(room);
-        return [me.wait ? S.late : S.result[kind](right.length, voters.length), me.ready ? S.waitFor(awaited) : S.toNext];
+        return [me.wait ? S.late : S.result[kind](right.length, voters.length), me.ready ? thinking : S.toNext];
     }
     if (me.wait) return [S.late, ''];
-    if (me === leader) return [S.leader, phase === 'clue' ? S.yourClue : S.waitFor(awaited)];
+    if (me === leader) return [S.leader, phase === 'clue' ? S.yourClue : thinking];
     if (phase === 'clue') return [S.waitClue(leader.name), ''];
-    if (isDone(room, me)) return [S.wait, awaited];
+    if (isDone(room, me)) return [S.wait, thinking];
     return [phase === 'play' ? S.yourPlay : S.yourVote(leader.name), ''];
 }
 
@@ -553,7 +554,6 @@ const setRoom = () => {
 
     roundText.textContent = inGame ? `${S.round} ${round}` : S.title;
     headText.textContent = inGame ? clue : inLobby ? id : S.end;
-    headText.classList.toggle('clue', inGame);
     reasonText.textContent = phase === 'score' ? note : '';
     copyButton.hidden = !inLobby;
     forwardButton.hidden = phase !== 'score' || !!paused || me.ready;
@@ -639,14 +639,17 @@ const canExplain = card => !puzzle && me === leader && card === me.card;
 const setImage = (image, card) => {
     image.removeAttribute('src'); // иначе всё это время видна прежняя карта
     image.style.backgroundImage = `url(${smallUrl(card)})`;
-    image.onerror = () => image.removeAttribute('src'); // нет сети — останется маленькая
+    image.onerror = () => { // нет сети — останется маленькая
+        image.onerror = null;
+        image.src = smallUrl(card);
+    }
     image.src = cardUrl(card);
 }
 
 const toOpen = card => {
     const move = getMove(card);
     bigCard = card;
-    setImage(bigImage, card);
+    setImage(bigImage.firstChild, card);
     setDrag(0, 0);
     stamp.textContent = move;
     chooseButton.title = move;
@@ -674,7 +677,7 @@ const dragCss = (x, y) => `translate(${x}px, ${-y}px) rotate(${x / 25}deg)`;
 // Вбок — листать, вверх — сделать ход: подпись проступает, пока карту тянут
 const setDrag = (x, y) => {
     // Соседняя карта меняется, только когда меняется сторона
-    if (x && Math.sign(x) !== Math.sign(shift)) setImage(underImage, getNext(x < 0 ? 1 : -1));
+    if (x && Math.sign(x) !== Math.sign(shift)) setImage(underImage.firstChild, getNext(x < 0 ? 1 : -1));
     shift = x;
     lift = y;
     bigImage.style.transform = dragCss(x, y);
@@ -684,7 +687,7 @@ const setDrag = (x, y) => {
 
 // Улетает копия карты, а под ней уже лежит новая: листать можно, не дожидаясь конца полёта
 const toFlip = step => {
-    const flying = bigImage.cloneNode();
+    const flying = bigImage.cloneNode(true);
     flying.removeAttribute('id');
     bigImage.after(flying);
     flying.animate([
@@ -867,7 +870,6 @@ const setPuzzle = () => {
 
     puzzleNumber.textContent = clue ? `${S.puzzle} ${index + 1}` : S.title;
     puzzleClue.textContent = clue || S.end;
-    puzzleClue.classList.toggle('clue', !!clue);
     puzzleStatus.textContent = S.guessed(all.filter(getAnswer).length, all.length);
     puzzleHint.textContent = !clue ? S.solvedAll : !chosen ? S.guess : chosen === right ? S.right : S.wrong;
     puzzleCards.innerHTML = cards.map(puzzleCardHtml).join('');

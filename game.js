@@ -73,6 +73,20 @@ const leave = (room, player, now) => {
     regroup(room, now);
 }
 
+// Удалённый исчезает совсем: карты в сброс, со стола тоже, и голосовавшие за его карту выбирают снова.
+// Без ведущего раунд не доиграть — начинается следующий
+const kick = (room, player, now) => {
+    const {phase, players, leader} = room;
+    const place = players.indexOf(player);
+    room.players = players.filter(q => q !== player);
+    room.table = room.table.filter(q => q !== player.card);
+    room.discard.push(...[...player.hand, player.card].filter(Boolean));
+    room.players.filter(q => q.vote === player.card).forEach(q => q.vote = null);
+    if (place <= leader) room.leader--;
+    if (place === leader && !['lobby', 'end'].includes(phase)) nextRound(room, now);
+    regroup(room, now);
+}
+
 // Состав изменился посреди игры: пауза, новый раунд или продолжение текущего
 const regroup = (room, now) => {
     const {phase, paused, stopped, deadline} = room;
@@ -198,7 +212,7 @@ const act = (room, key, action, data, now) => {
     const leading = player === getLeader(room);
 
     if (action === 'leave') leave(room, player, now);
-    if (action === 'kick' && target) leave(room, target, now);
+    if (action === 'kick' && target) kick(room, target, now);
     if (action === 'color' && phase === 'lobby') player.color = getFree(getTaken(room, key), data.color);
     // Загадать можно и заранее: карта уйдёт на стол, как только игрок станет ведущим. Пустая ассоциация — передумал
     if (action === 'clue' && inHand) player.plan = clue.trim() ? {card, clue: clue.trim(), note: note.trim()} : null;
