@@ -8,6 +8,8 @@
     --blue: #7a82da;
     --red: #c97b72;
     --yellow: #c9a84c;
+    --shade: #3c32282a;
+    --shine: #ffffff80;
     --accent: var(--blue);
 }
 
@@ -22,6 +24,8 @@
         --blue: #8b92e0;
         --red: #d68a80;
         --yellow: #d4b45f;
+        --shade: #00000060;
+        --shine: #ffffff4d;
         --accent: var(--yellow);
     }
 }
@@ -243,15 +247,28 @@ nav.row {
 .back { background: #97999c url("back.svg") center / cover; }
 .face { display: block; aspect-ratio: 8 / 9; background: url("players.webp") 0 0 / 300% 400%; }
 
+/* Объём: под картой мягкая тень, а по краю блик сверху и тёмная линия снизу */
+.card img, .back { box-shadow: 0 1px 2px var(--shade), 0 4px 9px var(--shade); }
+.back { position: relative; }
+
+.card::before, .back::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    aspect-ratio: 2 / 3;
+    border-radius: 12px;
+    box-shadow: inset 0 1.5px 1px var(--shine), inset 0 -1.5px 1px var(--shade);
+}
+
 /* Карты лежат чуть вразнобой, но друг друга не касаются */
 .card, .cards > .back, .lobby li { rotate: 1deg; }
 :is(.card, .cards > .back, .lobby li):nth-child(odd) { rotate: -1deg; }
 
 /* Своя карта, выбор уже сделан, итоги: загаданная видна ясно, остальные в тумане */
 .own { opacity: .4; }
-.card img { transition: .35s; }
-.pale img { opacity: .7; }
-.mist img { filter: grayscale(.85); opacity: .35; }
+.card img, .card::before { transition: .35s; }
+.pale img, .pale::before { opacity: .7; }
+.mist img, .mist::before { filter: grayscale(.85); opacity: .35; }
 
 /* Фишки на карте: в углу хозяин, остальные — кто её выбрал */
 #cards { row-gap: 26px; }
