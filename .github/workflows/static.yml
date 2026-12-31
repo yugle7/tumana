@@ -26,11 +26,12 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      # Только файлы сайта, без сервера
+      # Только файлы сайта, без сервера. Номер коммита становится версией: по ней телефоны узнают, что сайт обновился
       - name: Collect site files
         run: |
           mkdir _site
-          cp -r index.html style.css data.js decks.js qr.js game.js script.js sw.js sprite.svg icon.svg back.svg manifest.webmanifest icons cards players.jpg _site/
+          cp -r index.html style.css data.js decks.js qr.js game.js script.js sw.js sprite.svg icon.svg back.svg manifest.webmanifest icons cards players.webp _site/
+          sed -i "s/VERSION = \"dev\"/VERSION = \"$GITHUB_SHA\"/" _site/sw.js
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4

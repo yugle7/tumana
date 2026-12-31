@@ -1,6 +1,5 @@
 // Облачная функция из server/ хранит комнаты. На своём компьютере её заменяет server/local.py
 const API_URL = location.hostname === 'yugle7.github.io' ? 'https://functions.yandexcloud.net/d4eoqo3pon58j1uqr1bn' : 'api';
-const POLL = 3000;
 
 // Язык
 
@@ -127,7 +126,8 @@ if (localStorage.getItem('deck') !== String(DECK)) {
 const key = localStorage.getItem('key') || crypto.getRandomValues(new Uint32Array(4)).join('-');
 localStorage.setItem('key', key);
 
-let room = null;  // комната целиком, как она лежит на сервере. Правила в game.js, код комнаты — в адресе после #
+let saved;        // комната целиком, как она лежит на сервере. Правила в game.js, код комнаты — в адресе после #
+let room = null;  // она же на экране: свой ход в ней виден сразу, даже если сервер его ещё не принял
 let me;           // игрок в ней
 let leader;       // и ведущий
 let clock = 0;    // на сколько секунд часы сервера впереди
@@ -160,28 +160,32 @@ const COLORS = ['#d3690c', '#d44f93', '#9256cc', '#98674c', '#556ad8', '#2c965d'
 
 const escapeHtml = text => text.replace(/[&<>"]/g, q => `&#${q.charCodeAt(0)};`);
 const iconHtml = (id, mark) => `<svg class="${mark}"><use href="sprite.svg#${id}"></use></svg>`;
+const setIcon = (button, id) => button.querySelector('use').setAttribute('href', `sprite.svg#${id}`);
+const crownHtml = iconHtml('leader', 'crown');
 const cardUrl = card => `cards/${card}.jpg`;
 const getColor = player => COLORS[player.color];
 const nameHtml = player => `<span style="color: ${getColor(player)}">${escapeHtml(player.name)}</span>`;
-// Персонаж из players.jpg: 12 картинок, 3 в ряд, у каждого свой цвет. fog — в тумане
+
+// Персонаж из players.webp: 12 картинок, 3 в ряд, у каждого свой цвет. fog — в тумане
 const faceHtml = (color, mark = '', css = '') => {
     const x = color % 3 * 50;
     const y = Math.floor(color / 3) * 100 / 3;
     return `<i class="face ${mark}" style="background-color: ${COLORS[color]}; background-position: ${x}% ${y}%; ${css}"></i>`;
 }
 
-const crownHtml = iconHtml('leader', 'crown');
-const setIcon = (button, id) => button.querySelector('use').setAttribute('href', `sprite.svg#${id}`);
-
 const cardHtml = (card, mark = '', inside = '') =>
     `<button class="card ${mark}" onclick="toOpen(${card})"><img src="${cardUrl(card)}" alt="${card}"/>${inside}</button>`;
 
+// Хозяин в углу карты, у загаданной он в короне
+const ownerHtml = (player, secret) => `<span class="owner">${secret ? crownHtml : ''}${faceHtml(player.color)}</span>`;
+
 const isPlanned = card => card === me.plan?.card;
 
-// Под картой первое слово ассоциации. С ореолом — загаданная заранее: уйдёт на стол, когда игрок станет ведущим
+// Под картой первое слово ассоциации. Загаданная заранее отмечена так же, как на столе: уйдёт туда, когда игрок станет ведущим
 const handCardHtml = card => {
     const [word] = drafts[card]?.clue.match(/[^\s.,:;!?…]+/) || [''];
-    return cardHtml(card, isPlanned(card) ? 'secret' : '', `<small>${escapeHtml(word)}</small>`);
+    const owner = isPlanned(card) ? ownerHtml(me, true) : '';
+    return cardHtml(card, '', `${owner}<small>${escapeHtml(word)}</small>`);
 }
 
 // Места для фишек на карте, в процентах. Верхний левый угол занимает хозяин карты
@@ -218,10 +222,7 @@ const scoreCardHtml = card => {
     const owner = players.find(q => q.card === card);
     const secret = owner === leader;
     const voters = players.filter(q => q.vote === card).sort((a, b) => (b === me) - (a === me));
-    return cardHtml(card, getMark(secret, card === me.vote), `
-        <span class="owner">${secret ? crownHtml : ''}${faceHtml(owner.color)}</span>
-        ${votesHtml(card, voters)}
-    `);
+    return cardHtml(card, getMark(secret, card === me.vote), ownerHtml(owner, secret) + votesHtml(card, voters));
 }
 
 // В задачках хозяина у карты нет: на загаданной только корона, а на выбранной своя фишка
@@ -229,7 +230,9 @@ const puzzleCardHtml = card => {
     if (!puzzle.chosen) return cardHtml(card);
     const secret = card === puzzle.right;
     const chosen = card === puzzle.chosen;
-    return cardHtml(card, getMark(secret, chosen), (secret ? crownHtml : '') + (chosen ? votesHtml(card, [{color}]) : ''));
+    const crown = secret ? crownHtml : '';
+    const vote = chosen ? votesHtml(card, [{color}]) : '';
+    return cardHtml(card, getMark(secret, chosen), crown + vote);
 }
 
 // Кто вышел или опоздал — серый
@@ -239,10 +242,13 @@ const getFade = player => player.gone || player.wait ? 'fade' : '';
 const onKick = player => me === getHost(room) && player !== me && !player.gone ? `onclick="toKick(${room.players.indexOf(player)})"` : '';
 
 // До игры на столе все персонажи. Свободный — в тумане: нажал — и теперь он твой
-const seatHtml = (color, i) => {
+const seatHtml = (_, i) => {
     const player = room.players.find(q => q.color === i);
-    if (!player) return `<li><button onclick="toSeat(${i})" aria-label="${S.color} ${i + 1}">${faceHtml(i, 'fog')}</button><span>&nbsp;</span></li>`;
-    const isNew = playersList.children[i]?.querySelector('.fog');
+    if (!player) return `<li>
+        <button onclick="toSeat(${i})" aria-label="${S.color} ${i + 1}">${faceHtml(i, 'fog')}</button>
+        <span>&nbsp;</span>
+    </li>`;
+    const isNew = playersList.children[i]?.querySelector('.fog'); // только что занят — перевернётся
     return `<li ${onKick(player)}>${faceHtml(i, isNew ? 'new' : '')}${nameHtml(player)}</li>`;
 }
 
@@ -288,17 +294,22 @@ const send = async (id = '', v = 0, next) => {
     return res;
 }
 
-// Ход делается на телефоне, на сервер уходит готовая комната. Если кто-то успел раньше, ход повторяется в свежей.
-// Возвращает комнату, null — её больше нет, undefined — нет связи
-const exchange = async (old, action, data = {}) => {
+// Комната после хода, а если он ничего не изменил — прежняя
+const makeMove = (old, action, data = {}) => {
     const next = structuredClone(old);
     act(next, key, action, data, getNow());
-    const changed = JSON.stringify(next) !== JSON.stringify(old);
-    if (changed) next.v++;
+    if (JSON.stringify(next) === JSON.stringify(old)) return old;
+    next.v++;
+    return next;
+}
 
-    const res = await send(old.id, old.v, changed ? next : undefined);
+// Ход делается на телефоне, на сервер уходит готовая комната. Если кто-то успел раньше, ход повторяется в свежей,
+// и так же, если просто вышло время.
+// Возвращает комнату, null — её больше нет, undefined — нет связи
+const exchange = async (old, action, data, next = makeMove(old, action, data)) => {
+    const res = await send(old.id, old.v, next === old ? undefined : next);
     if (!res) return;
-    if (res.room && action) return exchange(res.room, action, data);
+    if (res.room && (action || next !== old)) return exchange(res.room, action, data);
     return 'room' in res ? res.room : next;
 }
 
@@ -314,10 +325,44 @@ const setOffline = value => {
 window.onoffline = () => setOffline(true);
 window.ononline = () => send();
 
+let sending = Promise.resolve(); // ходы уходят на сервер по одному, чтобы второй не обогнал первый
+
+// Свой ход виден сразу, а на сервер уходит следом. Нет связи — дождётся её, а если стал невозможен, на экран
+// вернётся комната с сервера. Без action — просто вопрос, что нового
 const toAct = async (action, data) => {
-    const {id} = room;
-    const next = await exchange(room, action, data);
-    if (room?.id === id && next !== undefined) toRoom(next); // если ещё не вышли
+    const old = saved;
+    const next = makeMove(old, action, data);
+    const toSend = () => exchange(saved, action, data, saved === old ? next : undefined);
+    const toInsist = async () => {
+        while (room?.id === old.id) {
+            const res = await toSend();
+            if (res !== undefined) return res;
+            await new Promise(q => setTimeout(q, 1500));
+        }
+    }
+    if (action) {
+        toRoom(next);
+        sending = sending.then(toInsist);
+    }
+
+    const res = await (action ? sending : toSend());
+    if (room?.id !== old.id) return; // уже вышли
+    if (res === null) return toRoom(null);
+    if (res?.v > saved.v) saved = res;
+    if (saved.v > room.v || room === next && res !== next) toRoom(saved);
+}
+
+// Через сколько снова спросить сервер, мс. Пока думаешь сам, без тебя ничего не решится: спросим, когда выйдет время
+const getDelay = () => {
+    if (offline || !room?.deadline) return 3000;
+    return isAwaited(room, me) ? Math.max(1500, (room.deadline - getNow()) * 1000) : 1500;
+}
+
+let pollTimer;
+
+const setPoll = () => {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(poll, getDelay());
 }
 
 // Вне комнаты сервер спрашиваем, только пока ждём возвращения связи
@@ -326,7 +371,7 @@ const poll = async () => {
         if (room) await toAct();
         else if (offline) await send();
     }
-    setTimeout(poll, POLL);
+    setPoll();
 }
 
 // Страницы
@@ -348,10 +393,11 @@ const toMain = (error = '') => {
 
 const toRoom = next => {
     if (!next) return toMain(S.errors.room);
-    if (room && next.v <= room.v) return; // ничего нового
+    if (next === room) return; // ничего нового
     const player = getPlayer(next, key);
     if (!player || player.gone) return toMain(S.errors.out);
 
+    if (!room) saved = next; // только что вошли
     const wasMyTurn = isMyTurn();
     const changed = room?.phase !== next.phase || room.round !== next.round;
     const moved = changed || me.card !== player.card;
@@ -375,6 +421,7 @@ const toRoom = next => {
     setRoom();
     setTimer();
     setWakeLock();
+    setPoll();
     preload();
 }
 
@@ -428,7 +475,11 @@ const setWakeLock = () => {
     }
 }
 
-document.onvisibilitychange = setWakeLock;
+// Вернулся в игру — сразу узнаёт, что в ней нового
+document.onvisibilitychange = () => {
+    setWakeLock();
+    poll();
+}
 
 // Раунд, где угадали не все, становится задачкой
 const saveRound = () => {
@@ -451,39 +502,25 @@ const setTimer = () => {
 // Скольких не хватает, чтобы играть
 const getNeed = () => MIN_PLAYERS - getActive(room).length;
 
-const getStatus = () => {
-    const {phase, paused} = room;
-    if (phase === 'lobby') {
-        const need = getNeed();
-        const host = getHost(room);
-        return need > 0 ? S.needPlayers(need) : me === host ? S.canStart : S.waitStart(host.name);
-    }
-    if (paused) return S.pause;
-    if (me.wait) return S.late;
-    if (phase === 'score') {
-        const {voters, right, kind} = getResult(room);
-        return S.result[kind](right.length, voters.length);
-    }
-    if (phase === 'end') return '';
-    if (me === leader) return S.leader;
-    if (phase === 'clue') return S.waitClue(leader.name);
-    if (isDone(room, me)) return S.wait;
-    return phase === 'play' ? S.yourPlay : S.yourVote(leader.name);
-}
-
-// Имена тех, кто ещё не сделал ход
-const getAwaitedHtml = () => room.players.filter(q => isAwaited(room, q)).map(nameHtml).join(', ');
-
-// Под статусом: почему пауза, что делать, а если делать нечего — кого ждём
-const getHint = () => {
+// Статус и подсказка под ним: что происходит, что делать, а если делать нечего — кого ждём
+const getTexts = () => {
     const {phase, paused} = room;
     const need = getNeed();
-    if (phase === 'lobby') return S.toSeat;
-    if (paused) return need > 0 ? S.missing(need) : S.stopped;
-    if (phase === 'clue') return me === leader ? S.yourClue : '';
-    if (phase === 'score') return me.ready ? S.waitFor(getAwaitedHtml()) : S.toNext;
-    if (me === leader) return S.waitFor(getAwaitedHtml());
-    return isDone(room, me) ? getAwaitedHtml() : '';
+    const host = getHost(room);
+    const awaited = room.players.filter(q => isAwaited(room, q)).map(nameHtml).join(', ');
+
+    if (phase === 'lobby') return [need > 0 ? S.needPlayers(need) : me === host ? S.canStart : S.waitStart(host.name), S.toSeat];
+    if (phase === 'end') return ['', ''];
+    if (paused) return [S.pause, need > 0 ? S.missing(need) : S.stopped];
+    if (phase === 'score') {
+        const {voters, right, kind} = getResult(room);
+        return [me.wait ? S.late : S.result[kind](right.length, voters.length), me.ready ? S.waitFor(awaited) : S.toNext];
+    }
+    if (me.wait) return [S.late, ''];
+    if (me === leader) return [S.leader, phase === 'clue' ? S.yourClue : S.waitFor(awaited)];
+    if (phase === 'clue') return [S.waitClue(leader.name), ''];
+    if (isDone(room, me)) return [S.wait, awaited];
+    return [phase === 'play' ? S.yourPlay : S.yourVote(leader.name), ''];
 }
 
 // Кнопка внизу. Пусто — нажимать нечего
@@ -510,7 +547,8 @@ const setRoom = () => {
     const inLobby = phase === 'lobby';
     const inGame = !inLobby && phase !== 'end';
     const isHost = me === getHost(room);
-    const held = isHost && paused && stopped;
+    const held = paused && stopped; // на паузе не из-за нехватки игроков
+    const [status, hint] = getTexts();
 
     roundText.textContent = inGame ? `${S.round} ${round}` : S.title;
     headText.textContent = inGame ? clue : inLobby ? id : S.end;
@@ -518,12 +556,12 @@ const setRoom = () => {
     reasonText.textContent = phase === 'score' ? note : '';
     copyButton.hidden = !inLobby;
     forwardButton.hidden = phase !== 'score' || !!paused || me.ready;
-    pausedModal.hidden = !held;
-    pauseButton.hidden = !held && !(isHost && deadline);
+    pausedModal.hidden = !(isHost && held);
+    pauseButton.hidden = !(isHost && (held || deadline));
     exitButton.hidden = !pauseButton.hidden;
-    statusText.textContent = offline ? S.offline : getStatus();
+    statusText.textContent = offline ? S.offline : status;
     statusText.classList.toggle('red', offline);
-    hintText.innerHTML = getHint();
+    hintText.innerHTML = hint;
 
     lobby.hidden = !inLobby;
     if (inLobby) qrBox.innerHTML = qrHtml(location.href);
@@ -561,7 +599,7 @@ const setPlayers = () => {
     playersList.innerHTML = (phase === 'lobby' ? COLORS.map(seatHtml) : byScore(players).map(resultHtml)).join('');
 }
 
-// Карты те же — перерисовывать незачем, и ореол дышит ровно
+// Карты те же — перерисовывать незачем, и фишки не падают заново
 let cardsHtml;
 
 const setCards = () => {
@@ -830,7 +868,21 @@ const setPuzzle = () => {
     puzzleRestartButton.hidden = !!clue;
 }
 
-toPuzzlesButton.onclick = () => toPuzzle(0);
+// Карты всех задачек сохраняет service worker: после первого захода сеть уже не нужна.
+// Скачиваются по одной, чтобы не мешать открытой задачке
+const savePuzzles = async () => {
+    const worker = navigator.serviceWorker;
+    if (!worker) return;
+    if (!worker.controller) await new Promise(q => worker.addEventListener('controllerchange', q, {once: true})); // самый первый вход
+    for (const card of new Set(puzzles.flatMap(q => q.cards))) {
+        await fetch(cardUrl(card)).then(q => q.blob()).catch(() => {});
+    }
+}
+
+toPuzzlesButton.onclick = () => {
+    toPuzzle(0);
+    savePuzzles();
+}
 
 puzzleSkipButton.onclick = () => toPuzzle(puzzle.index + 1);
 
@@ -931,7 +983,7 @@ inviteButton.onclick = () => navigator.share
 
 // Вернуться можно по тому же коду: он остаётся в поле
 const toExit = () => {
-    exchange(room, 'leave');
+    exchange(saved, 'leave');
     toMain();
     history.replaceState(null, '', location.pathname);
 }
