@@ -34,6 +34,7 @@ const isDone = ({phase}, player) => !!player[MOVES[phase]];
 const getAwaited = room => ({
     clue: [getLeader(room)], play: getGuessers(room), vote: getGuessers(room), score: getActive(room)
 })[room.phase] || [];
+const isAwaited = (room, player) => getAwaited(room).includes(player) && !isDone(room, player);
 
 // Итог раунда: кто голосовал, кто из них угадал и много ли таких
 const getResult = room => {
