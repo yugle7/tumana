@@ -42,7 +42,7 @@ self.addEventListener("fetch", e => {
     if (method !== "GET" || !url.startsWith(self.registration.scope)) return;
 
     e.respondWith((async () => {
-        const isCard = /\/cards\/\d+\.jpg$/.test(url);
+        const isCard = /\/cards\/(small\/)?\d+\.jpg$/.test(url);
         const cache = await caches.open(isCard ? CARDS_NAME : CACHE_NAME);
         const saved = await cache.match(e.request);
         if (saved && isCard) return saved;

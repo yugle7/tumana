@@ -339,6 +339,10 @@ test('в каждой колоде карт на десятерых, они не
     });
 });
 
+test('у каждой карты есть маленькая копия', () => {
+    decks.forEach(({cards}) => cards.forEach(q => ok(fs.existsSync(`${__dirname}/cards/small/${q}.jpg`), q)));
+});
+
 test('все карты задачек есть в cards/', () => {
     puzzles.forEach(q => q.cards.forEach(n => ok(fs.existsSync(`${__dirname}/cards/${n}.jpg`), n)));
 });

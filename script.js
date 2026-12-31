@@ -163,6 +163,7 @@ const iconHtml = (id, mark) => `<svg class="${mark}"><use href="sprite.svg#${id}
 const setIcon = (button, id) => button.querySelector('use').setAttribute('href', `sprite.svg#${id}`);
 const crownHtml = iconHtml('leader', 'crown');
 const cardUrl = card => `cards/${card}.jpg`;
+const smallUrl = card => `cards/small/${card}.jpg`; // для стола и руки
 const getColor = player => COLORS[player.color];
 const nameHtml = player => `<span style="color: ${getColor(player)}">${escapeHtml(player.name)}</span>`;
 
@@ -174,7 +175,7 @@ const faceHtml = (color, mark = '', css = '') => {
 }
 
 const cardHtml = (card, mark = '', inside = '') =>
-    `<button class="card ${mark}" onclick="toOpen(${card})"><img src="${cardUrl(card)}" alt="${card}"/>${inside}</button>`;
+    `<button class="card ${mark}" onclick="toOpen(${card})"><img src="${smallUrl(card)}" alt="${card}"/>${inside}</button>`;
 
 // Хозяин в углу карты, у загаданной он в короне
 const ownerHtml = (player, secret) => `<span class="owner">${secret ? crownHtml : ''}${faceHtml(player.color)}</span>`;
@@ -426,7 +427,7 @@ const toRoom = next => {
 }
 
 // Карты грузятся заранее, пока лежат рубашкой вверх или в закрытой руке: откроются уже готовыми
-const preload = () => [...me.hand, ...room.players.map(q => q.card)].filter(Boolean).forEach(q => new Image().src = cardUrl(q));
+const preload = () => [...me.hand, ...room.players.map(q => q.card)].filter(Boolean).forEach(q => new Image().src = smallUrl(q));
 
 const isMyTurn = () => room && !room.paused && room.phase !== 'score' && isAwaited(room, me);
 
@@ -634,10 +635,18 @@ const getMove = card => {
 // Ведущий может поправить объяснение к своей карте, пока остальные думают
 const canExplain = card => !puzzle && me === leader && card === me.card;
 
+// Пока большая картинка грузится, на её месте растянута маленькая
+const setImage = (image, card) => {
+    image.removeAttribute('src'); // иначе всё это время видна прежняя карта
+    image.style.backgroundImage = `url(${smallUrl(card)})`;
+    image.onerror = () => image.removeAttribute('src'); // нет сети — останется маленькая
+    image.src = cardUrl(card);
+}
+
 const toOpen = card => {
     const move = getMove(card);
     bigCard = card;
-    bigImage.src = cardUrl(card);
+    setImage(bigImage, card);
     setDrag(0, 0);
     stamp.textContent = move;
     chooseButton.title = move;
@@ -665,7 +674,7 @@ const dragCss = (x, y) => `translate(${x}px, ${-y}px) rotate(${x / 25}deg)`;
 // Вбок — листать, вверх — сделать ход: подпись проступает, пока карту тянут
 const setDrag = (x, y) => {
     // Соседняя карта меняется, только когда меняется сторона
-    if (x && Math.sign(x) !== Math.sign(shift)) underImage.src = cardUrl(getNext(x < 0 ? 1 : -1));
+    if (x && Math.sign(x) !== Math.sign(shift)) setImage(underImage, getNext(x < 0 ? 1 : -1));
     shift = x;
     lift = y;
     bigImage.style.transform = dragCss(x, y);
@@ -756,7 +765,7 @@ chooseButton.onclick = toChoose;
 const toDraft = () => {
     oldDraft = drafts[bigCard];
     const {clue = '', note = ''} = oldDraft || {};
-    draftImage.src = cardUrl(bigCard);
+    setImage(draftImage, bigCard);
     clueInput.value = clue;
     clueInput.disabled = canExplain(bigCard); // её уже видят все
     noteInput.value = note;
@@ -874,9 +883,8 @@ const savePuzzles = async () => {
     const worker = navigator.serviceWorker;
     if (!worker) return;
     if (!worker.controller) await new Promise(q => worker.addEventListener('controllerchange', q, {once: true})); // самый первый вход
-    for (const card of new Set(puzzles.flatMap(q => q.cards))) {
-        await fetch(cardUrl(card)).then(q => q.blob()).catch(() => {});
-    }
+    const cards = [...new Set(puzzles.flatMap(q => q.cards))];
+    for (const url of [...cards.map(smallUrl), ...cards.map(cardUrl)]) await fetch(url).then(q => q.blob()).catch(() => {});
 }
 
 toPuzzlesButton.onclick = () => {

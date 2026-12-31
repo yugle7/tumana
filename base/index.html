@@ -245,6 +245,15 @@ const change = async (dir, name, edit) => {
 };
 const changeText = (dir, name, edit) => change(dir, name, async file => edit(await file.text()));
 
+// Вырезает из картинки рамку и подгоняет её под нужный размер
+const toJpeg = (image, [x, y, w, h], width, height) => {
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(image, x, y, w, h, 0, 0, width, height);
+    return canvas.convertToBlob({type: 'image/jpeg', quality: .9});
+};
+
 // Пока файлы меняются, окно не отвечает
 const run = async action => {
     dialog.inert = true;
@@ -266,11 +275,14 @@ const update = () => {
 
 get('cut').onclick = () => crop ? run(async cards => {
     const q = list[here];
-    const [x, y, w, h] = [crop.x, crop.y, crop.w, crop.w * RATIO].map(Math.round);
-    await change(cards, `${q.n}.jpg`, async file => {
-        const canvas = new OffscreenCanvas(w, h);
-        canvas.getContext('2d').drawImage(await createImageBitmap(file), -x, -y);
-        return canvas.convertToBlob({type: 'image/jpeg', quality: .9});
+    const name = `${q.n}.jpg`;
+    const frame = [crop.x, crop.y, crop.w, crop.w * RATIO].map(Math.round);
+    const image = await createImageBitmap(await (await cards.getFileHandle(name)).getFile());
+    await change(cards, name, () => toJpeg(image, frame, frame[2], frame[3]));
+    // Маленькая копия остаётся того же размера, что была
+    await change(await cards.getDirectoryHandle('small'), name, async file => {
+        const {width, height} = await createImageBitmap(file);
+        return toJpeg(image, frame, width, height);
     });
     q.time = Date.now();
     q.uncut = false;
@@ -289,6 +301,7 @@ get('delete').onclick = () => run(async cards => {
     // Описание — после колод и задачек: если что-то сорвётся, карта останется в списке и её можно удалить ещё раз
     await changeText(await folder.getDirectoryHandle('base'), 'cards.js', text => text
         .replace(new RegExp(`(, )?\\{\\n    "n": ${n},[^]*?\\n\\}`), '').replace('[, {', '[{'));
+    await (await cards.getDirectoryHandle('small')).removeEntry(`${n}.jpg`);
     await cards.removeEntry(`${n}.jpg`);
     base.splice(base.indexOf(q), 1);
     update();

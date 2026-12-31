@@ -3,10 +3,11 @@
 База — картинки cards/1.jpg, cards/2.jpg … и описания к ним в base/cards.js: загадки, темы, оценки от 1 до 10.
 Посмотреть её, поискать в ней и удалить лишнее — base/index.html. Колода — это номера карт, одна карта может быть в нескольких.
 
-python3 cards.py        — собрать колоды заново (decks.js) после правки DECKS или описаний
+python3 cards.py        — собрать колоды заново (decks.js) после правки DECKS или описаний и обновить маленькие копии карт
 python3 cards.py папка  — сначала добавить в базу картинки из папки (macOS), темой у них станет имя папки
 """
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -41,6 +42,8 @@ DECKS = [
 
 ROOT = Path(__file__).parent
 BASE = ROOT / 'base/cards.js'
+CARDS = ROOT / 'cards'
+SMALL = 100, 150  # маленькие копии для стола и руки. Поменяли размер — удалите папку cards/small и запустите cards.py
 START = '// Описания карт. Номер карты — имя картинки в cards/\nconst base = '
 
 
@@ -48,11 +51,26 @@ def to_json(value):
     return json.dumps(value, ensure_ascii=False)
 
 
+def sips(*args):
+    return subprocess.run(['sips', *map(str, args)], check=True, capture_output=True, text=True).stdout
+
+
+def shrink(n):
+    """Маленькая копия карты: середина в пропорции 2 к 3. Есть и не старше самой карты — делать нечего."""
+    card, small = CARDS / f'{n}.jpg', CARDS / 'small' / f'{n}.jpg'
+    if small.exists() and small.stat().st_mtime >= card.stat().st_mtime:
+        return
+    small.parent.mkdir(exist_ok=True)
+    width, height = map(int, re.findall(r'pixel\w+: (\d+)', sips('-g', 'pixelWidth', '-g', 'pixelHeight', card)))
+    w, h = SMALL
+    side = ('--resampleHeight', h) if width * h > height * w else ('--resampleWidth', w)
+    sips(*side, '-c', h, w, '-s', 'formatOptions', '60', card, '--out', small)
+
+
 def add(cards, folder):
     images = sorted(p for p in folder.iterdir() if p.suffix.lower() in ('.jpg', '.jpeg', '.png', '.webp', '.heic'))
     for n, p in enumerate(images, cards[-1]['n'] + 1):
-        subprocess.run(['sips', '-Z', '1000', '-s', 'format', 'jpeg', '-s', 'formatOptions', '60',
-                        p, '--out', ROOT / 'cards' / f'{n}.jpg'], check=True, stdout=subprocess.DEVNULL)
+        sips('-Z', '1000', '-s', 'format', 'jpeg', '-s', 'formatOptions', '60', p, '--out', CARDS / f'{n}.jpg')
         cards.append({'n': n, 'title': p.stem, 'artist': '', 'year': '', 'link': '', 'text': '', 'riddles': [],
                       'themes': [folder.name], 'interest': 5, 'depth': 5})
     # Каждое поле с новой строки: так описания удобно править руками
@@ -74,6 +92,9 @@ if __name__ == '__main__':
     cards = json.loads(BASE.read_text().removeprefix(START).rstrip(';\n'))
     if len(sys.argv) > 1:
         add(cards, Path(sys.argv[1]).resolve())
+
+    for q in cards:
+        shrink(q['n'])
 
     lines = []
     for id, ru, en, source in DECKS:

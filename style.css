@@ -433,11 +433,14 @@ summary::-webkit-details-marker { display: none; }
     touch-action: pinch-zoom;
 }
 
+/* Пока картинка не загрузилась, она 2 к 3, и сквозь неё видна маленькая копия */
+.big-image, #draft img { aspect-ratio: auto 2 / 3; object-fit: cover; background: center / cover; }
+
 .big-image {
     position: absolute;
     inset: 0;
     margin: auto;
-    max-width: 100%;
+    width: min(100%, 100dvh * 2 / 3);
     max-height: 100%;
     border-radius: 20px;
     box-shadow: 0 0 20px #0004;
@@ -496,7 +499,6 @@ summary::-webkit-details-marker { display: none; }
     max-width: 600px;
     min-height: 30dvh;
     margin-bottom: 10px;
-    object-fit: cover;
 }
 
 #draft .row { margin-top: auto; padding-top: 10px; }
