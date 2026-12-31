@@ -327,6 +327,7 @@ nav.row {
 
 /* Фишки игроков в игре: слева вверху корона ведущего, справа новые очки, под ними свои карты */
 #team {
+    isolation: isolate; /* корона и карты не вылезают поверх окон и карты крупно */
     display: grid;
     grid-template-columns: repeat(5, 52px);
     justify-content: space-between;

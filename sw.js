@@ -1,7 +1,7 @@
 importScripts("data.js"); // отсюда puzzles и DECK
 
 const APP_PREFIX = "tumana_";
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 const CACHE_NAME = `${APP_PREFIX}${VERSION}_${DECK}`; // у новых картинок имена могут быть прежние
 
 const URLS = [
