@@ -375,7 +375,11 @@ const toRoom = next => {
     setRoom();
     setTimer();
     setWakeLock();
+    preload();
 }
+
+// Карты грузятся заранее, пока лежат рубашкой вверх или в закрытой руке: откроются уже готовыми
+const preload = () => [...me.hand, ...room.players.map(q => q.card)].filter(Boolean).forEach(q => new Image().src = cardUrl(q));
 
 const isMyTurn = () => room && !room.paused && room.phase !== 'score' && isAwaited(room, me);
 
@@ -467,14 +471,19 @@ const getStatus = () => {
     return phase === 'play' ? S.yourPlay : S.yourVote(leader.name);
 }
 
-// Под статусом: почему пауза, что делать ведущему или как начать следующий раунд
+// Имена тех, кто ещё не сделал ход
+const getAwaitedHtml = () => room.players.filter(q => isAwaited(room, q)).map(nameHtml).join(', ');
+
+// Под статусом: почему пауза, что делать, а если делать нечего — кого ждём
 const getHint = () => {
     const {phase, paused} = room;
     const need = getNeed();
     if (phase === 'lobby') return S.toSeat;
     if (paused) return need > 0 ? S.missing(need) : S.stopped;
-    if (phase === 'score') return me.ready ? S.wait : S.toNext;
-    return me === leader && {clue: S.yourClue, play: S.wait, vote: S.wait}[phase] || '';
+    if (phase === 'clue') return me === leader ? S.yourClue : '';
+    if (phase === 'score') return me.ready ? S.waitFor(getAwaitedHtml()) : S.toNext;
+    if (me === leader) return S.waitFor(getAwaitedHtml());
+    return isDone(room, me) ? getAwaitedHtml() : '';
 }
 
 // Кнопка внизу. Пусто — нажимать нечего
@@ -514,7 +523,7 @@ const setRoom = () => {
     exitButton.hidden = !pauseButton.hidden;
     statusText.textContent = offline ? S.offline : getStatus();
     statusText.classList.toggle('red', offline);
-    hintText.textContent = getHint();
+    hintText.innerHTML = getHint();
 
     lobby.hidden = !inLobby;
     if (inLobby) qrBox.innerHTML = qrHtml(location.href);

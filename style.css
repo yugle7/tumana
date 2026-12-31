@@ -280,6 +280,7 @@ nav.row {
 
 /* Статус, а сразу под ним подсказка */
 .status > * { display: block; padding-right: 15px; }
+#hint span { font-size: inherit; }
 
 #head { user-select: text; }
 

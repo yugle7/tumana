@@ -1,8 +1,9 @@
-importScripts("data.js"); // отсюда puzzles и DECK
+importScripts("data.js"); // отсюда DECK
 
 const APP_PREFIX = "tumana_";
 const VERSION = "1.0.2";
-const CACHE_NAME = `${APP_PREFIX}${VERSION}_${DECK}`; // у новых картинок имена могут быть прежние
+const CACHE_NAME = APP_PREFIX + VERSION;
+const CARDS_NAME = `${APP_PREFIX}cards_${DECK}`; // карты отдельно: новая версия приложения их не стирает
 
 const URLS = [
     "./",
@@ -16,8 +17,7 @@ const URLS = [
     "icon.svg",
     "back.svg",
     "players.jpg",
-    "manifest.webmanifest",
-    ...new Set(puzzles.flatMap(q => q.cards.map(card => `cards/${card}.jpg`)))
+    "manifest.webmanifest"
 ];
 
 self.addEventListener("install", e => {
@@ -30,26 +30,28 @@ self.addEventListener("install", e => {
 self.addEventListener("activate", e => {
     e.waitUntil((async () => {
         const names = await caches.keys();
-        await Promise.all(names.filter(q => q.startsWith(APP_PREFIX) && q !== CACHE_NAME).map(q => caches.delete(q)));
+        await Promise.all(names.filter(q => q.startsWith(APP_PREFIX) && ![CACHE_NAME, CARDS_NAME].includes(q)).map(q => caches.delete(q)));
         await self.clients.claim();
     })());
 });
 
-// Сначала сеть, без сети — кеш. А картинки сразу из кеша, свежие скачиваются на следующий раз.
+// Сначала сеть, без сети — кеш. Сохранённая картинка сразу из кеша, в сеть за ней больше не ходим.
 // Ходы игры (POST) идут мимо
 self.addEventListener("fetch", e => {
-    if (e.request.method !== "GET" || !e.request.url.startsWith(self.registration.scope)) return;
+    const {method, url} = e.request;
+    if (method !== "GET" || !url.startsWith(self.registration.scope)) return;
 
     e.respondWith((async () => {
-        const cache = await caches.open(CACHE_NAME);
+        const cache = await caches.open(/\/cards\/\d+\.jpg$/.test(url) ? CARDS_NAME : CACHE_NAME);
         const saved = await cache.match(e.request);
-        const fresh = fetch(e.request, {cache: "no-cache"}).then(async response => {
-            if (response.ok) await cache.put(e.request, response.clone());
-            return response;
-        }).catch(() => saved || Response.error());
+        if (saved && url.endsWith(".jpg")) return saved;
 
-        if (!saved || !e.request.url.endsWith(".jpg")) return fresh;
-        e.waitUntil(fresh);
-        return saved;
+        try {
+            const response = await fetch(e.request, {cache: "no-cache"});
+            if (response.ok) e.waitUntil(cache.put(e.request, response.clone())); // сохраняется, пока страница уже показывает
+            return response;
+        } catch {
+            return saved || Response.error();
+        }
     })());
 });
