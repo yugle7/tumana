@@ -1,7 +1,7 @@
 importScripts("data.js"); // отсюда DECK
 
 const APP_PREFIX = "tumana_";
-const VERSION = "1"; // при выкладке сайта сюда подставляется номер коммита
+const VERSION = "1.0.1"; // при выкладке сайта сюда подставляется номер коммита
 const CACHE_NAME = APP_PREFIX + VERSION;
 const CARDS_NAME = `${APP_PREFIX}cards_${DECK}`; // карты отдельно: новая версия приложения их не стирает
 
