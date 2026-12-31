@@ -10,6 +10,7 @@
     --shade: #3c32282a;
     --shine: #ffffff80;
     --accent: var(--blue);
+    --unit: min(1vw, 6px); /* сотая ширины страницы, а она не шире 600 */
     --lift: 0 1px 2px var(--shade), 0 4px 9px var(--shade);
     --edge: inset 0 1.5px 1px var(--shine), inset 0 -1.5px 1px var(--shade);
 }
@@ -273,8 +274,8 @@ nav.row {
 /* Фишки на карте: в углу хозяин, остальные — кто её выбрал */
 #cards { row-gap: 26px; }
 .card .face { position: absolute; border-radius: 22%; }
-.owner { position: absolute; top: -10px; left: -6px; width: 36px; height: 40px; }
-.card .vote { width: 26px; animation: fall .45s cubic-bezier(.3, 0, .6, 1.4) backwards; }
+.owner { position: absolute; top: -10px; left: -6px; width: calc(9.6 * var(--unit)); aspect-ratio: 8 / 9; }
+.card .vote { width: calc(7 * var(--unit)); animation: fall .45s cubic-bezier(.3, 0, .6, 1.4) backwards; }
 
 @keyframes fall { from { opacity: 0; translate: 0 -30px; scale: 1.8; } }
 
@@ -310,10 +311,10 @@ nav.row {
 .crown, .fan {
     position: absolute;
     z-index: 1;
-    top: -8px;
-    left: -9px;
-    width: 22px;
-    height: 17px;
+    top: calc(-2.1 * var(--unit));
+    left: calc(-2 * var(--unit));
+    width: calc(5.9 * var(--unit));
+    height: calc(4.5 * var(--unit));
     padding: 0;
     fill: var(--bg);
     stroke: var(--yellow);
@@ -324,10 +325,10 @@ nav.row {
 
 /* Три карты нарисованы той же рукой, что и корона */
 .fan {
-    top: 39px;
-    left: 27px;
-    width: 36px;
-    height: 26px;
+    top: calc(10.4 * var(--unit));
+    left: calc(7.2 * var(--unit));
+    width: calc(9.6 * var(--unit));
+    height: calc(7 * var(--unit));
     stroke-width: 2.2;
     rotate: -6deg;
 }
@@ -336,9 +337,9 @@ nav.row {
 #team {
     isolation: isolate; /* корона и карты не вылезают поверх окон и карты крупно */
     display: grid;
-    grid-template-columns: repeat(5, 52px);
+    grid-template-columns: repeat(5, calc(13.9 * var(--unit)));
     justify-content: space-between;
-    gap: 16px 0;
+    row-gap: calc(4.3 * var(--unit));
 }
 
 #team li, .end li {
@@ -350,7 +351,12 @@ nav.row {
     line-height: 1.3;
 }
 
-#team .crown { top: -13px; left: -8px; width: 28px; height: 21px; }
+#team .crown {
+    top: calc(-3.5 * var(--unit));
+    left: calc(-2.1 * var(--unit));
+    width: calc(7.5 * var(--unit));
+    height: calc(5.6 * var(--unit));
+}
 
 #team b {
     position: absolute;
@@ -364,8 +370,13 @@ nav.row {
 /* После игры фишки крупнее и с именами */
 .end { isolation: isolate; row-gap: 26px; }
 .end li { font-size: 26px; }
-.end .face { border-radius: 22%; }
-.end .crown { top: -22px; left: -12px; width: 50px; height: 38px; }
+#team .face, .end .face { border-radius: 22%; }
+.end .crown {
+    top: calc(-5.2 * var(--unit));
+    left: calc(-2.7 * var(--unit));
+    width: calc(13.3 * var(--unit));
+    height: calc(10.1 * var(--unit));
+}
 .end span { font-size: 16px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
 
 /* До игры — персонажи. Свободные в тумане: бледные и одного цвета */
