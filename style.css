@@ -215,7 +215,7 @@ nav.row {
 
 .cards > small { grid-column: 1 / -1; }
 
-.cards, .lobby {
+.cards, .lobby, .end {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 14px;
@@ -290,7 +290,7 @@ nav.row {
 /* В игре промежутки меньше, чтобы карты помещались на экран */
 #room:has(#team:not([hidden])) { gap: 26px; }
 
-/* Корона нахлобучена набекрень: на карту, на фишку или на первую букву имени. Край размыт, чтобы не сливалась */
+/* Корона нахлобучена набекрень: на карту или на фишку. Край размыт, чтобы не сливалась */
 .crown, .fan {
     position: absolute;
     z-index: 1;
@@ -325,7 +325,7 @@ nav.row {
     gap: 16px 0;
 }
 
-#team li {
+#team li, .end li {
     position: relative;
     display: grid;
     justify-items: center;
@@ -345,6 +345,13 @@ nav.row {
     text-shadow: 0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 4px var(--bg), 0 0 4px var(--bg);
 }
 
+/* После игры фишки крупнее и с именами */
+.end { isolation: isolate; row-gap: 26px; }
+.end li { font-size: 26px; }
+.end .face { border-radius: 22%; }
+.end .crown { top: -22px; left: -12px; width: 50px; height: 38px; }
+.end span { font-size: 16px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+
 /* До игры — персонажи. Свободные в тумане: бледные и одного цвета */
 .lobby li { min-width: 0; text-align: center; }
 .lobby button { display: block; width: 100%; }
@@ -353,29 +360,6 @@ nav.row {
 .fog { background-blend-mode: luminosity; opacity: .55; }
 
 @keyframes flip { from { transform: perspective(600px) rotateY(90deg); } }
-
-/* После игры — строки, линия под строкой показывает, сколько не хватило до победы. В --own цвет игрока */
-.player { position: relative; isolation: isolate; overflow-wrap: anywhere; }
-
-.end li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 5px 8px;
-    padding: 10px 0 5px;
-}
-
-.end li + li { margin-top: 12px; }
-
-.end li::after {
-    content: "";
-    width: 100%;
-    height: 3px;
-    background: linear-gradient(90deg, var(--own) var(--part), var(--head) var(--part));
-    border-radius: 2px;
-}
-
-.end b { margin-left: auto; font-size: 22px; line-height: 29px; color: var(--own); }
 
 #invite { display: block; margin: 0 auto; }
 

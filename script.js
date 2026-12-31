@@ -269,14 +269,14 @@ const chipHtml = player => {
     </li>`;
 }
 
-// В конце игры корона у победителя, а линия под строкой — дорожка до победы
+// В конце игры такие же фишки, только крупнее и с именами, а корона у победителя
 const resultHtml = player => {
-    const {players, limit} = room;
-    const best = Math.max(1, ...players.map(q => +q.score));
-    return `<li class="${getFade(player)}" ${onKick(player)}
-        style="--own: ${getColor(player)}; --part: ${Math.min(100, player.score / limit * 100)}%">
-        <span class="player">${+player.score === best ? crownHtml : ''}${nameHtml(player)}</span>
-        <b>${+player.score}</b>
+    const best = Math.max(1, ...room.players.map(q => +q.score));
+    return `<li class="${getFade(player)}" style="color: ${getColor(player)}" ${onKick(player)}>
+        ${+player.score === best ? crownHtml : ''}
+        ${faceHtml(player.color)}
+        ${+player.score}
+        ${nameHtml(player)}
     </li>`;
 }
 
