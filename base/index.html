@@ -132,8 +132,8 @@ function show(i) {
     const q = list[here];
     get('big').src = url(q);
     get('name').textContent = `${q.n}. ${q.title}`;
-    get('artist').textContent = [q.artist, q.year].filter(Boolean).join(', ') || 'Источник';
-    get('link').href = q.link;
+    get('artist').textContent = [q.artist, q.year].filter(Boolean).join(', ') || (q.link ? 'Источник' : 'Автор неизвестен');
+    q.link ? get('link').href = q.link : get('link').removeAttribute('href');
     get('text').textContent = q.text;
     get('riddles').innerHTML = q.riddles.map(([clue, note]) => `<li><span>${clue}</span>${note}</li>`).join('');
     get('themes').innerHTML = q.themes.map(w => `<button>${w}</button>`).join('');

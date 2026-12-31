@@ -13,7 +13,6 @@ const puzzles = [
     {cards: [13, 2, 48, 43], ru: ["Дедлайн", "Огромный, зубастый и уже совсем близко"], en: ["Deadline", "Huge, toothy and getting very close"]},
     {cards: [19, 11, 2], ru: ["Это между нами", "Двое шепчутся, а солнце подслушивает"], en: ["Just between us", "Two people are whispering, and the sun is listening in"]},
     {cards: [54, 20, 43, 6], ru: ["Бессонница", "Три часа ночи, а глаза вот такие"], en: ["Insomnia", "Three in the morning, and eyes wide open"]},
-    {cards: [98, 42, 39], ru: ["Белая ворона", "Белая коза одна на весь тёмный двор"], en: ["The odd one out", "A white goat, all alone in a dark yard"]},
     {cards: [41, 91, 33, 81], ru: ["Вечер пятницы", "Медведь пляшет, и ему всё равно, кто смотрит"], en: ["Friday night", "The bear is dancing and does not care who is watching"]},
     {cards: [9, 11, 12], ru: ["Забыли пароль?", "Дверь в гору есть, а как её открыть, неизвестно"], en: ["Forgot your password?", "There is a door into the mountain, but how do you open it?"]},
     {cards: [42, 39, 13], ru: ["Личный водитель", "Править не нужно, медведь сам знает дорогу"], en: ["Private driver", "No need to steer, the bear knows the way"]},
