@@ -78,7 +78,7 @@ const translations = {
         yourClue: "Выбери карту и загадай ассоциацию",
         waitClue: name => `Загадывает ${name}`,
         yourPlay: "Подложи подходящую карту",
-        yourVote: name => `Что имеет в виду ${name}?`,
+        yourVote: name => `Что имеет в виду ${name}`,
         wait: "Ждём остальных",
         waitFor: names => `Ждём: ${names}`,
         toNext: "Нажми на стрелочку в меню",
