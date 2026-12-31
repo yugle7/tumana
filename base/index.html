@@ -91,6 +91,10 @@ dialog[open] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 460
 <script src="../decks.js"></script>
 <script src="../data.js"></script>
 <script>
+// PyCharm дописывает в открытую через него страницу перезагрузку при любом изменении файлов. Здесь файлы меняет сама
+// страница, поэтому связь с ним отключена
+window.WebSocket = class {};
+
 const get = id => document.getElementById(id);
 const dialog = document.querySelector('dialog');
 const filters = document.querySelectorAll('select, input');

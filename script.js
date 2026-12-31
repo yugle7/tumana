@@ -116,7 +116,7 @@ const rejectButton = $('reject');
 const load = (name, value) => JSON.parse(localStorage.getItem(name)) ?? value;
 const save = (name, value) => localStorage.setItem(name, JSON.stringify(value));
 
-// С новой колодой номера карт другие: сохранённое к ним уже не подходит
+// С новой колодой номера карт другие: сохранённое к ним уже не подходит. rounds осталось от прежних версий
 if (localStorage.getItem('deck') !== String(DECK)) {
     localStorage.setItem('deck', DECK);
     ['rounds', 'answers', 'drafts'].forEach(q => localStorage.removeItem(q));
@@ -145,7 +145,6 @@ let dragged;      // карту тянули, а не просто тапнул�
 const drafts = load('drafts', {}); // записанные ассоциации по номерам карт: {clue, note}
 let oldDraft;                      // какой была ассоциация, пока её не начали менять
 
-const rounds = load('rounds', []); // раунды из игр с друзьями, они же задачки: {cards, clue, note}
 let answers = {...load('answers', {})}; // ответы на задачки: угадал или нет, у пропущенных пусто
 let puzzle = null;                 // открытая задачка: {index, cards, right, clue, note, chosen}
 
@@ -415,7 +414,6 @@ const toRoom = next => {
         scrollTo(0, 0);
         // Записанное сохранено, а время идёт
         if (isMyTurn() && phase !== 'clue' || phase === 'end') closeDraft();
-        if (phase === 'score') saveRound();
     }
     if (isMyTurn() && (changed || !wasMyTurn)) toSignal();
     showPage(roomPage);
@@ -482,18 +480,6 @@ document.onvisibilitychange = () => {
     poll();
 }
 
-// Раунд, где угадали не все, становится задачкой
-const saveRound = () => {
-    const {table, clue, note} = room;
-    const {voters, right, kind} = getResult(room);
-    const {card, name} = leader;
-    if (kind !== 'some' || rounds.some(q => q.clue === clue && q.cards[0] === card)) return;
-
-    const cards = [card, ...table.filter(q => q !== card)];
-    rounds.push({cards, clue, note: note || S.savedNote(name, right.length, voters.length)});
-    save('rounds', rounds);
-}
-
 const setTimer = () => {
     const left = room?.deadline ? Math.max(0, Math.ceil(room.deadline - getNow())) : '';
     timerText.textContent = left;
@@ -515,8 +501,8 @@ const getTexts = () => {
     if (phase === 'end') return ['', ''];
     if (paused) return [S.pause, need > 0 ? S.missing(need) : S.stopped];
     if (phase === 'score') {
-        const {voters, right, kind} = getResult(room);
-        return [me.wait ? S.late : S.result[kind](right.length, voters.length), me.ready ? thinking : S.toNext];
+        const {guessers, right, kind} = getResult(room);
+        return [me.wait ? S.late : S.result[kind](right.length, guessers.length), me.ready ? thinking : S.toNext];
     }
     if (me.wait) return [S.late, ''];
     if (me === leader) return [S.leader, phase === 'clue' ? S.yourClue : thinking];
@@ -844,13 +830,10 @@ const toPuzzle = from => {
     scrollTo(0, 0);
 }
 
-const getPuzzles = () => [
-    ...puzzles.map(q => {
-        const [clue, note] = q[document.documentElement.lang];
-        return {cards: q.cards, clue, note};
-    }),
-    ...rounds
-];
+const getPuzzles = () => puzzles.map(q => {
+    const [clue, note] = q[document.documentElement.lang];
+    return {cards: q.cards, clue, note};
+});
 
 // Ответ помнится по загаданной карте и ассоциации, а не по номеру: задачки бывают новые и удалённые
 const getKey = (card, clue) => `${card} ${clue}`;

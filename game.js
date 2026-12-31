@@ -36,12 +36,13 @@ const getAwaited = room => ({
 })[room.phase] || [];
 const isAwaited = (room, player) => getAwaited(room).includes(player) && !isDone(room, player);
 
-// Итог раунда: кто голосовал, кто из них угадал и много ли таких
+// Итог раунда: кто угадывал, кто из них угадал и много ли таких. Не успел проголосовать — не угадал
 const getResult = room => {
-    const voters = room.players.filter(q => q.vote);
-    const right = voters.filter(q => q.vote === getLeader(room).card);
-    const kind = !right.length ? 'none' : right.length === voters.length ? 'all' : 'some';
-    return {voters, right, kind};
+    const leader = getLeader(room);
+    const guessers = room.players.filter(q => q !== leader && (q.card || q.vote));
+    const right = guessers.filter(q => q.vote === leader.card);
+    const kind = !right.length ? 'none' : right.length === guessers.length ? 'all' : 'some';
+    return {guessers, right, kind};
 }
 
 // Сколько игроков приняли его карту за карту ведущего
@@ -166,12 +167,12 @@ const startVote = (room, now) => {
     Object.assign(room, {phase: 'vote', table, deadline: now + room.time});
 }
 
-// Угадали все или никто: ведущему 0, остальным по 2. Иначе ведущему и угадавшим по 3.
-// Каждому, кроме ведущего, +1 за голос за его карту. Кто не голосовал, в подсчёте угадавших не участвует
+// Угадали все или никто: ведущему 0, остальным проголосовавшим по 2. Иначе ведущему и угадавшим по 3.
+// Каждому, кроме ведущего, +1 за голос за его карту
 const countScore = (room, now) => {
-    const {voters, right, kind} = getResult(room);
+    const {guessers, right, kind} = getResult(room);
     if (kind === 'some') [getLeader(room), ...right].forEach(q => q.gain += 3);
-    else voters.forEach(q => q.gain += 2);
+    else guessers.filter(q => q.vote).forEach(q => q.gain += 2);
     room.players.forEach(q => {
         q.gain += countVotes(room, q);
         q.score += q.gain;

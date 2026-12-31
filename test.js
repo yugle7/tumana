@@ -72,6 +72,22 @@ test('никто не угадал', () => {
     equal(gains(), {[leader]: 0, [x]: 4, [y]: 3, [z]: 2});
 });
 
+test('не успел проголосовать — не угадал', () => {
+    begin();
+    toVote();
+    const [x, y, z] = others;
+    call(x, 'vote', {card: secret});
+    call(y, 'vote', {card: secret});
+    wait(60);
+    equal(gains(), {[leader]: 3, [x]: 3, [y]: 3, [z]: 0});
+
+    begin();
+    toVote();
+    call(others[0], 'vote', {card: cards[others[1]]});
+    wait(60);
+    equal(gains(), {[leader]: 0, [others[0]]: 2, [others[1]]: 1, [others[2]]: 0});
+});
+
 test('никто не выбрал — ещё столько же времени, выбрал хотя бы один — игра идёт дальше', () => {
     begin();
     toClue();
