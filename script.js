@@ -69,9 +69,8 @@ const deckBlock = $('deck-block');
 const deckWords = $('deck-words');
 const chosenText = $('chosen');
 const settingInputs = settings.querySelectorAll('input');
-const deal = $('deal');
-const tabButtons = [$('table'), $('hand')];
 const cardsGrid = $('cards');
+const teamList = $('team');
 const playersList = $('players');
 const nextButton = $('next');
 const pausedModal = $('paused');
@@ -160,9 +159,10 @@ const iconHtml = (id, color) => `<svg class="${color}"><use href="sprite.svg#${i
 const cardUrl = card => `cards/${card}.jpg`;
 const getColor = player => COLORS[player.color];
 const nameHtml = player => `<span style="color: ${getColor(player)}">${escapeHtml(player.name)}</span>`;
-// Имя с короной над первой буквой
-const playerNameHtml = (player, crowned) =>
-    `<span class="player">${crowned ? iconHtml('leader', 'crown') : ''}${nameHtml(player)}</span>`;
+// Персонаж из players.jpg: 12 картинок, 3 в ряд, у каждого свой цвет. fog — в тумане
+const faceHtml = (color, mark = '', css = '') =>
+    `<i class="face ${mark}" style="background-color: ${COLORS[color]}; background-position: ${color % 3 * 50}% ${Math.floor(color / 3) * 100 / 3}%; ${css}"></i>`;
+const crownHtml = iconHtml('leader', 'crown');
 const setIcon = (button, id) => button.querySelector('use').setAttribute('href', `sprite.svg#${id}`);
 
 const cardHtml = (card, mark, names = '') =>
@@ -176,16 +176,33 @@ const handCardHtml = card => {
     return cardHtml(card, isPlanned(card) ? 'secret' : '', `<small>${escapeHtml(word)}</small>`);
 }
 
+// Места для фишек на карте, в процентах. Верхний левый угол занимает хозяин карты
+const SPOTS = [2, 23, 44, 65, 84].flatMap(y => [1, 26, 51, 76].map(x => [x, y])).filter(([x, y]) => x > 40 || y > 20);
+
+// Фишки выбравших падают куда придётся, но у каждой место своё: экран обновится — она не прыгнет
+const votesHtml = (card, voters) => {
+    const spots = [...SPOTS];
+    return voters.map(({color}, i) => {
+        const random = n => Math.abs(Math.sin(card * 31 + color * 7 + n) * 10000) % 1;
+        const [[x, y]] = spots.splice(Math.floor(random(0) * spots.length), 1);
+        return faceHtml(color, 'vote', `left: ${x - 5 + random(1) * 10}%; top: ${y - 3 + random(2) * 6}%; rotate: ${random(3) * 60 - 30}deg; animation-delay: ${i * 90}ms`);
+    }).join('');
+}
+
+// Выбрал карту — остальные чуть бледнее. В итогах ясной остаётся загаданная, остальные уходят в туман
 const tableCardHtml = card => {
     const {phase, players} = room;
-    if (phase !== 'score') return cardHtml(card, card === me.vote ? 'chosen' : phase === 'vote' && card === me.card ? 'own' : '');
-
+    const chosen = card === me.vote;
+    if (phase !== 'score') {
+        const mark = phase === 'vote' && card === me.card ? 'own' : me.vote && !chosen ? 'pale' : '';
+        return cardHtml(card, mark, chosen ? votesHtml(card, [me]) : '');
+    }
     const owner = players.find(q => q.card === card);
-    const voters = players.filter(q => q.vote === card).map(nameHtml);
     const secret = owner === leader;
-    return cardHtml(card, secret ? 'secret' : card === me.vote ? 'chosen' : 'dim', `
-        ${playerNameHtml(owner, secret)}
-        <small>${voters.join(', ')}</small>
+    const voters = players.filter(q => q.vote === card).sort((a, b) => (b === me) - (a === me));
+    return cardHtml(card, secret ? '' : chosen ? 'pale' : 'mist', `
+        <span class="owner">${secret ? crownHtml : ''}${faceHtml(owner.color)}</span>
+        ${votesHtml(card, voters)}
     `);
 }
 
@@ -194,45 +211,41 @@ const puzzleCardHtml = card => {
     return cardHtml(card, !chosen ? '' : card === right ? 'secret' : card === chosen ? 'chosen' : 'dim');
 }
 
-// За что очки: «+3 верный ответ, +1 за голоса»
-const getReasons = player => {
-    const votes = countVotes(room, player);
-    const points = player.gain - votes;
-    const reason = player !== leader && points === 3 ? 'right' : getResult(room).kind;
-    return [
-        (points || player === leader) && `+${points} ${S.gain[reason]}`,
-        votes && `+${votes} ${S.gain.votes}`
-    ].filter(Boolean).join(', ');
-}
-
 // Создатель комнаты может удалить любого, кроме себя: нажать на него
 const onKick = player => me === getHost(room) && player !== me && !player.gone ? `onclick="toKick(${room.players.indexOf(player)})"` : '';
 
-// До игры на столе все персонажи из players.jpg: 12 картинок, 3 в ряд, у каждого свой цвет.
-// Свободный — в тумане: нажал — и теперь он твой
+// До игры на столе все персонажи. Свободный — в тумане: нажал — и теперь он твой
 const seatHtml = (color, i) => {
     const player = room.players.find(q => q.color === i);
-    const style = `background-color: ${color}; background-position: ${i % 3 * 50}% ${Math.floor(i / 3) * 100 / 3}%`;
-    if (!player) return `<li><button class="face free" style="${style}" onclick="toSeat(${i})" aria-label="${S.color} ${i + 1}"></button><span>&nbsp;</span></li>`;
-    const isNew = playersList.children[i]?.querySelector('.free');
-    return `<li ${onKick(player)}><div class="face ${isNew ? 'new' : ''}" style="${style}"></div>${nameHtml(player)}</li>`;
+    if (!player) return `<li><button onclick="toSeat(${i})" aria-label="${S.color} ${i + 1}">${faceHtml(i, 'fog')}</button><span>&nbsp;</span></li>`;
+    const isNew = playersList.children[i]?.querySelector('.fog');
+    return `<li ${onKick(player)}>${faceHtml(i, isNew ? 'new' : '')}${nameHtml(player)}</li>`;
 }
 
-// В игре линия под строкой — дорожка до победы, новые очки на ней ярче. Кого ждём, тот бледный.
-// Корона у ведущего, а в конце игры у победителя
-const playerHtml = player => {
-    const {phase, players, limit} = room;
-    const inScore = phase === 'score';
+// В игре наверху фишки с очками. Кого ждём, тот в тумане, а в итогах — только когда сам уже готов дальше.
+// На своей фишке карты: нажал — стол и рука поменялись местами. Заштрихованы — рука закрыта
+const chipHtml = player => {
+    const {phase} = room;
+    const waited = (phase !== 'score' || me.ready) && getAwaited(room).includes(player) && !isDone(room, player);
+    const canSwap = player === me && phase !== 'clue';
+    return `<li class="${player.gone || player.wait ? 'fade' : ''}" style="color: ${getColor(player)}" data-color="${+player.color}"
+        title="${escapeHtml(player.name)}" ${canSwap ? 'onclick="toSwap()"' : onKick(player)}>
+        ${player === leader ? crownHtml : ''}
+        ${faceHtml(player.color, waited ? 'fog' : '')}
+        ${phase === 'score' && player.gain ? `<b>+${+player.gain}</b>` : ''}
+        ${canSwap ? iconHtml(tab === 'table' ? 'backs' : 'hand', 'fan') : ''}
+        ${+player.score}
+    </li>`;
+}
+
+// В конце игры корона у победителя, а линия под строкой — дорожка до победы
+const resultHtml = player => {
+    const {players, limit} = room;
     const best = Math.max(1, ...players.map(q => +q.score));
-    const crowned = phase === 'end' ? +player.score === best : player === leader;
-    const waited = getAwaited(room).includes(player) && !isDone(room, player);
-    const getPart = score => `${Math.min(100, score / limit * 100)}%`;
-    return `<li class="${player.gone || player.wait ? 'fade' : ''} ${waited ? 'waited' : ''}" ${onKick(player)}
-        style="--own: ${getColor(player)}; --part: ${getPart(player.score)}; --old: ${getPart(player.score - (inScore && player.gain))}">
-        ${playerNameHtml(player, crowned)}
-        ${inScore && player.gain ? `<i>+${+player.gain}</i>` : ''}
+    return `<li class="${player.gone || player.wait ? 'fade' : ''}" ${onKick(player)}
+        style="--own: ${getColor(player)}; --part: ${Math.min(100, player.score / limit * 100)}%">
+        <span class="player">${+player.score === best ? crownHtml : ''}${nameHtml(player)}</span>
         <b>${+player.score}</b>
-        ${inScore ? `<small>${getReasons(player)}</small>` : ''}
     </li>`;
 }
 
@@ -483,7 +496,8 @@ const setRoom = () => {
     if (inLobby) qrBox.innerHTML = qrHtml(location.href);
     settings.hidden = deckBlock.hidden = !inLobby || !isHost;
 
-    deal.hidden = inLobby || inEnd;
+    teamList.hidden = cardsGrid.hidden = inLobby || inEnd;
+    setTeam();
     setCards();
     setGive();
 
@@ -492,11 +506,24 @@ const setRoom = () => {
     nextButton.textContent = getNextText();
 }
 
+const byScore = players => [...players].sort((a, b) => b.score - a.score);
+
+// Кто обогнал, тот переезжает на новое место
+const setTeam = () => {
+    const getSpots = () => [...teamList.children].map(q => [q, q.getBoundingClientRect()]);
+    const old = Object.fromEntries(getSpots().map(([q, spot]) => [q.dataset.color, spot]));
+    teamList.innerHTML = byScore(room.players).map(chipHtml).join('');
+    getSpots().forEach(([q, {x, y}]) => {
+        const from = old[q.dataset.color];
+        if (from) q.animate([{translate: `${from.x - x}px ${from.y - y}px`}, {translate: '0 0'}], {duration: 600, easing: 'ease-in-out'});
+    });
+}
+
+// Все персонажи до игры и таблица после неё
 const setPlayers = () => {
     const {phase, players} = room;
-    const places = phase === 'end' ? [...players].sort((a, b) => b.score - a.score) : players;
     playersList.className = `players ${phase}`;
-    playersList.innerHTML = (phase === 'lobby' ? COLORS.map(seatHtml) : places.map(playerHtml)).join('');
+    playersList.innerHTML = (phase === 'lobby' ? COLORS.map(seatHtml) : phase === 'end' ? byScore(players).map(resultHtml) : []).join('');
 }
 
 // Комнату присылают чужие телефоны: числа из неё приводятся к числам, чтобы в разметку не попало другое
@@ -504,7 +531,6 @@ const setPlayers = () => {
 let cardsHtml;
 
 const setCards = () => {
-    tabButtons.forEach(q => q.classList.toggle('selected', q.id === tab));
     const html = [
         ...getCards().map(Number).map(tab === 'table' ? tableCardHtml : handCardHtml),
         ...getBacks().map(() => '<div class="back"></div>')
@@ -512,10 +538,11 @@ const setCards = () => {
     if (html !== cardsHtml) cardsGrid.innerHTML = cardsHtml = html;
 }
 
-tabButtons.forEach(q => q.onclick = () => {
-    tab = q.id;
+const toSwap = () => {
+    tab = tab === 'table' ? 'hand' : 'table';
+    setTeam();
     setCards();
-});
+}
 
 // Карта крупно
 

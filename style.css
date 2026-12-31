@@ -213,17 +213,6 @@ nav.row {
 /* Раунд сыгран или задачка решена — пора дальше */
 #forward:enabled svg, nav .active:enabled svg { stroke: var(--accent); }
 
-.tabs { display: flex; margin-bottom: 20px; }
-
-.tabs button {
-    flex: 1;
-    padding: 5px;
-    color: gray;
-    border-bottom: 2px solid var(--line);
-}
-
-.tabs .selected { color: var(--text); border-color: var(--accent); }
-
 .cards > small { grid-column: 1 / -1; }
 
 .cards, .lobby {
@@ -251,17 +240,26 @@ nav.row {
     border-radius: 12px;
 }
 
-.back { background: #2f7f6b url("back.svg") center / cover; }
+.back { background: #97999c url("back.svg") center / cover; }
 .face { display: block; aspect-ratio: 8 / 9; background: url("players.jpg") 0 0 / 300% 400%; }
 
 /* Карты лежат чуть вразнобой, но друг друга не касаются */
 .card, .cards > .back, .lobby li { --tilt: 1deg; rotate: var(--tilt); }
 :is(.card, .cards > .back, .lobby li):nth-child(odd) { --tilt: -1deg; }
 
-/* Имена под картой: чья она, и мельче — кто за неё голосовал */
-.card small span { font-size: 14px; }
+/* Своя карта, выбор уже сделан, итоги: загаданная видна ясно, остальные в тумане */
+.own { opacity: .4; }
+.card img { transition: .35s; }
+.pale img { opacity: .7; }
+.mist img { filter: grayscale(.85); opacity: .35; }
 
-.card.own { opacity: .4; }
+/* Фишки на карте: в углу хозяин, остальные — кто её выбрал */
+#cards { row-gap: 26px; }
+.card .face { position: absolute; border-radius: 22%; box-shadow: 0 0 0 2px var(--bg); }
+.owner { position: absolute; top: -10px; left: -6px; width: 36px; height: 40px; }
+.card .vote { width: 26px; animation: fall .45s cubic-bezier(.3, 0, .6, 1.4) backwards; }
+
+@keyframes fall { from { opacity: 0; translate: 0 -30px; scale: 1.8; } }
 
 /* Ореол дышит: у загаданной карты зелёный, у выбранной жёлтый. Соседние карты лежат поверх него */
 .cards { isolation: isolate; }
@@ -303,14 +301,43 @@ nav.row {
 #modal-note.name { font-size: 22px; overflow-wrap: anywhere; }
 #timer { margin-right: 30px; }
 
-/* Игроки: в --own цвет игрока */
+/* В игре промежутки меньше, чтобы карты помещались на экран */
+#room:has(#team:not([hidden])) { gap: 26px; }
+
+/* Фишки игроков в игре: слева вверху корона ведущего, справа новые очки, под ними свои карты */
+#team {
+    display: grid;
+    grid-template-columns: repeat(5, 52px);
+    justify-content: space-between;
+    gap: 16px 0;
+}
+
+#team li {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    font-size: 20px;
+    line-height: 1.3;
+}
+
+#team .crown { top: -13px; left: -8px; width: 28px; height: 21px; }
+
+#team b {
+    position: absolute;
+    top: -13px;
+    right: -7px;
+    line-height: 24px;
+    color: var(--accent);
+    text-shadow: 0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 4px var(--bg), 0 0 4px var(--bg);
+}
 
 .players span { overflow-wrap: anywhere; }
 
 /* Корона нахлобучена набекрень на первую букву имени: закрывает её верх, а под ней узкий просвет */
 .player { position: relative; isolation: isolate; }
 
-.crown {
+.crown, .fan {
     position: absolute;
     z-index: 1;
     top: -8px;
@@ -325,16 +352,28 @@ nav.row {
     rotate: -18deg;
 }
 
+/* Три карты нарисованы той же рукой, что и корона */
+.fan {
+    top: 39px;
+    left: 27px;
+    width: 36px;
+    height: 26px;
+    stroke-width: 2.2;
+    filter: drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 1px var(--bg));
+    rotate: -6deg;
+}
+
 /* До игры — персонажи. Свободные в тумане: бледные и одного цвета */
 .lobby li { min-width: 0; text-align: center; }
+.lobby button { display: block; width: 100%; }
 .lobby span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lobby .new { animation: flip .6s; }
-.free { background-blend-mode: luminosity; opacity: .55; }
+.fog { background-blend-mode: luminosity; opacity: .55; }
 
 @keyframes flip { from { transform: perspective(600px) rotateY(90deg); } }
 
-/* В игре — строки, линия под строкой показывает, сколько осталось до победы */
-.players:not(.lobby) li {
+/* После игры — строки, линия под строкой показывает, сколько не хватило до победы. В --own цвет игрока */
+.end li {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -342,28 +381,20 @@ nav.row {
     padding: 10px 0 5px;
 }
 
-.players:not(.lobby) li + li { margin-top: 12px; }
+.end li + li { margin-top: 12px; }
 
-.players:not(.lobby) li::after {
-    --tone: color-mix(in srgb, var(--own) var(--force, 75%), var(--bg));
+.end li::after {
     content: "";
-    order: 1;
     width: 100%;
     height: 3px;
-    background: linear-gradient(90deg, var(--tone) var(--old), var(--own) var(--old) var(--part), var(--head) var(--part));
+    background: linear-gradient(90deg, var(--own) var(--part), var(--head) var(--part));
     border-radius: 2px;
 }
 
-/* Кого ждём, тот бледный, а кто вышел или опоздал — серый */
-.waited .player span { opacity: .6; }
-.players .fade { filter: grayscale(1); }
-:not(.score) > .waited { --force: 30%; }
+.end b { margin-left: auto; font-size: 22px; line-height: 29px; color: var(--own); }
 
-.players :is(i, b) { margin-left: auto; }
-.players i { color: gray; }
-.players i + b { margin-left: 10px; }
-.players b { font-size: 22px; line-height: 29px; color: var(--own); }
-.players small { order: 2; width: 100%; }
+/* Кто вышел или опоздал — серый */
+li.fade { filter: grayscale(1); }
 
 #invite { display: block; margin: 0 auto; }
 
