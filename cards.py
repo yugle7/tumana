@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 SIZE = 100  # столько карт берётся в колоду по темам, самые интересные
-ADULT = '18+'  # карты с этой темой бывают только в колоде, где она названа
+ADULT = {'18+', 'Эротика'}  # карты с этими темами бывают только в колодах, где названа одна из них
 
 # Код колоды, название на двух языках и её карты: номера или темы. Первая колода выбрана по умолчанию
 DECKS = [
@@ -37,7 +37,8 @@ DECKS = [
     ('fair', 'Ярмарка чудес', 'Fair of wonders', range(501, 601)),
     ('kids', 'Детская', 'For children', range(601, 701)),
     ('magic', 'Волшебный лес', 'Enchanted forest', range(701, 801)),
-    ('adult', 'Эротика', 'Erotica', ADULT),
+    ('adult', 'Взрослое', 'Adult', '18+'),
+    ('erotic', 'Эротика', 'Erotica', 'Эротика, Флирт'),
 ]
 
 ROOT = Path(__file__).parent
@@ -83,7 +84,7 @@ def pick(cards, source):
     if isinstance(source, range):
         return [q['n'] for q in cards if q['n'] in source]
     themes = {q for q in source.split(', ') if q}
-    found = [q for q in cards if (not themes or themes & set(q['themes'])) and (ADULT in themes or ADULT not in q['themes'])]
+    found = [q for q in cards if (not themes or themes & set(q['themes'])) and (ADULT & themes or not ADULT & set(q['themes']))]
     found.sort(key=lambda q: -q['interest'] - q['depth'])
     return sorted(q['n'] for q in found[:SIZE])
 

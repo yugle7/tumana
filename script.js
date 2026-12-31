@@ -918,9 +918,9 @@ const setChosen = ids => {
 deckWords.onchange = () => setChosen([...deckWords.querySelectorAll(':checked')].map(q => q.value));
 $('all-decks').onclick = () => setChosen([]);
 
-// Номера карт без повторов. Не выбрана ни одна колода — играем всеми, кроме эротики
+// Номера карт без повторов. Не выбрана ни одна колода — играем всеми, кроме взрослых
 const getDeck = () => {
-    const playing = chosenDecks.length ? chosenDecks : decks.filter(q => q.id !== 'adult');
+    const playing = chosenDecks.length ? chosenDecks : decks.filter(q => !['adult', 'erotic'].includes(q.id));
     return [...new Set(playing.flatMap(q => q.cards))];
 }
 
