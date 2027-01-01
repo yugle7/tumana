@@ -424,8 +424,22 @@ const toRoom = next => {
     preload();
 }
 
-// Карты грузятся заранее, пока лежат рубашкой вверх или в закрытой руке: откроются уже готовыми
-const preload = () => [...me.hand, ...room.players.map(q => q.card)].filter(Boolean).forEach(q => new Image().src = smallUrl(q));
+const loadImage = url => new Promise(q => {
+    const image = new Image();
+    image.onload = image.onerror = q;
+    image.src = url;
+});
+
+const preloaded = new Set();
+
+// Карты грузятся заранее, пока лежат рубашкой вверх или в закрытой руке: откроются уже готовыми.
+// Сначала все маленькие, потом по одной большие
+const preload = async () => {
+    const cards = [...me.hand, ...room.players.map(q => q.card)].filter(q => q && !preloaded.has(q));
+    cards.forEach(q => preloaded.add(q));
+    await Promise.all(cards.map(q => loadImage(smallUrl(q))));
+    for (const q of cards) await loadImage(cardUrl(q));
+}
 
 const isMyTurn = () => room && !room.paused && room.phase !== 'score' && isAwaited(room, me);
 
@@ -869,7 +883,7 @@ const savePuzzles = async () => {
     if (!worker) return;
     if (!worker.controller) await new Promise(q => worker.addEventListener('controllerchange', q, {once: true})); // самый первый вход
     const cards = [...new Set(puzzles.flatMap(q => q.cards))];
-    for (const url of [...cards.map(smallUrl), ...cards.map(cardUrl)]) await fetch(url).then(q => q.blob()).catch(() => {});
+    for (const url of [...cards.map(smallUrl), ...cards.map(cardUrl)]) await loadImage(url);
 }
 
 toPuzzlesButton.onclick = () => {

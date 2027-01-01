@@ -255,7 +255,7 @@ const toJpeg = (image, [x, y, w, h], width, height) => {
     const context = canvas.getContext('2d');
     context.imageSmoothingQuality = 'high';
     context.drawImage(image, x, y, w, h, 0, 0, width, height);
-    return canvas.convertToBlob({type: 'image/jpeg', quality: .9});
+    return canvas.convertToBlob({type: 'image/jpeg', quality: .75});
 };
 
 // Пока файлы меняются, окно не отвечает
